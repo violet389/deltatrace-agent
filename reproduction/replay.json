@@ -1,0 +1,33 @@
+{
+  "upstream": "c9149bd37bd59d422b68940e3050ac033fc4ca7f",
+  "database_sha256": "7651ba378ac2fcd0dfc3c66fb101f7a7eed3ba39a612ec642b96e20702061f15",
+  "model": "scripted; no LLM",
+  "runs": [
+    {
+      "question": "How many customers are from Canada?",
+      "tools": [
+        "sql_db_list_tables",
+        "sql_db_schema",
+        "sql_db_query_checker",
+        "sql_db_query"
+      ],
+      "scripted_retry": false,
+      "actual_sql": "SELECT COUNT(*) FROM Customer WHERE Country='Canada'",
+      "result": "[(8,)]"
+    },
+    {
+      "question": "Which three countries have the highest invoiced sales?",
+      "tools": [
+        "sql_db_list_tables",
+        "sql_db_schema",
+        "sql_db_query_checker",
+        "sql_db_query",
+        "sql_db_query_checker",
+        "sql_db_query"
+      ],
+      "scripted_retry": true,
+      "actual_sql": "SELECT BillingCountry,ROUND(SUM(Total),2) AS sales FROM Invoice GROUP BY BillingCountry ORDER BY sales DESC LIMIT 3",
+      "result": "[('USA', 523.06), ('Canada', 303.96), ('France', 195.1)]"
+    }
+  ]
+}
