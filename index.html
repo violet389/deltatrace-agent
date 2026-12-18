@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeltaTrace · 电商指标分析</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172743;font:15px/1.6 "Segoe UI","Microsoft Yahei",sans-serif}main,nav{max-width:1120px;padding:0 30px;margin:auto}header{background:#10233d;color:white}nav,.flex,.row,.totals,form,.tabs{display:flex;align-items:center;gap:12px}nav{height:66px;justify-content:space-between}strong{font-size:22px;letter-spacing:-.5px}nav span{color:#ced7e5;font-size:13px}i{color:#5de0c4;font-style:normal}main{padding-bottom:55px}h1{font-size:30px;margin:30px 0 4px;letter-spacing:-.7px}h2{font-size:17px;margin:0 0 12px}p{margin:4px 0}small,.muted{font-size:13px;color:#576982}input,select,button{font:inherit;border-radius:8px;padding:10px 16px;border:1px solid #d2dce9;background:white;color:inherit}input,select{flex:1;min-width:0}button{cursor:pointer;font-weight:600}button:hover{border-color:#147a70;color:#126a62}form{margin:18px 0 10px}form button,.active,.active:hover{background:#0c7069;color:white;border-color:#0c7069}form button:hover{background:#115450;color:white}.tabs{flex-wrap:wrap;gap:7px;margin-bottom:20px}.tabs button{font-weight:500;font-size:13px;padding:5px 10px}article,details{border-radius:13px;background:white;border:1px solid #dfe5ed;padding:21px 24px;min-width:0}.totals{align-items:stretch;gap:0;padding:19px 0}.totals div{flex:1;padding:0 24px;border-left:1px solid #e0e5ed}.totals div:first-child{border:0}b{display:block;font-size:25px;font-variant-numeric:tabular-nums;line-height:1.4}section{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}.row{font-size:14px;margin-top:12px}.row span{width:65px}.row em{text-align:right;width:96px;font-variant-numeric:tabular-nums;font-style:normal;font-weight:600}.rail{position:relative;flex:1;height:15px;background:#f1f4f8;border-radius:4px}.rail:after{position:absolute;left:50%;content:"";height:100%;border-left:1px solid #adbbcb}.rail div{position:absolute;height:100%;border-radius:3px}.down{color:#b04226}.up{color:#0f7165}.note{border-left:4px solid #128378;background:#e1f1ee;padding:14px 19px;border-radius:6px;line-height:1.85;margin:14px 0}.note b{font-size:15px}details{margin-top:12px;padding:14px 20px}summary{cursor:pointer;font-weight:600}pre{background:#10233d;color:#d8edf1;padding:16px;overflow:auto;border-radius:8px;font-size:13px}.log{padding:9px 0;border-bottom:1px solid #edf0f4}.log span{font-weight:bold;padding-right:14px}footer{margin-top:22px}label{display:none}
+@media(max-width:720px){main,nav{padding:0 15px}nav span{font-size:11px}h1{font-size:24px}section{grid-template-columns:1fr}.totals{display:grid;grid-template-columns:1fr 1fr;row-gap:12px}.totals div{padding:0 12px}.totals div:nth-child(3){border:0}b{font-size:20px}article{padding:16px}strong{font-size:18px}.row{gap:5px}form{gap:5px}form button{padding:10px}.row em{width:84px}.tabs button{font-size:12px}footer{padding-bottom:30px}}
+</style></head>
+<body>
+<header><nav><strong><i>◢</i> DeltaTrace</strong><span>电商经营分析　 /　合成数据</span></nav></header>
+<main>
+<h1>哪些因素带动了指标变化？</h1>
+<div class="muted" id="mode"></div>
+<form id="form"><label for="q">分析问题</label><input id="q" required maxlength="160"><button>开始分析</button></form>
+<div id="tabs" class="tabs"></div>
+<div id="out" aria-live="polite"></div>
+<footer class="muted">按订单所属月份统计，净销售额 = 支付金额 − 该批订单的累计退款。金额以人民币计，SQL 证据中单位为分。分组贡献描述差额，不代表因果关系。</footer>
+</main>
+<script>
+const [qs,cache]=/*DEMO_DATA*/;
+const $=id=>document.getElementById(id),out=$('out'),tabs=$('tabs')
+$('mode').textContent='2026 年 11 月对比 10 月　 /　'+(cache?'离线报告 · 选择已运行的示例查看证据':'本地规则模式 · 可输入指标、渠道或品类')
+if(cache){let s=document.createElement('select');s.id='q';qs.forEach(q=>s.add(new Option(q,q)));$('q').replaceWith(s)}
+const field=$('q')
+const labels={channel:'渠道',category:'品类',net:'净销售额',orders:'订单量',refund:'退款金额',gross:'支付金额'}
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const color=x=>x<0?'down':x>0?'up':''
+function render(r){
+ if(r.status!=='ok'){out.innerHTML='<article>'+esc(r.summary)+'</article>';return}
+ const fmt=(x,s=false)=>(x<0?'−':s&&x>0?'+':'')+(r.metric==='orders'?Math.abs(x)+' 单':'¥'+(Math.abs(x)/100).toLocaleString('en-US',{maximumFractionDigits:2}))
+ const {before:a,after:b,delta:d}=r.total
+ const title=Object.values(r.initial).join(' ')+' '+labels[r.metric]
+ let html='<article class="totals">'+[['10 月 '+title,fmt(a)],['11 月 '+title,fmt(b)],['环比差额',fmt(d,true)],['环比变化',a>0?(d>0?'+':'')+(100*d/a).toFixed(2)+'%':'无可比基数']].map(([k,v],i)=>'<div><small>'+esc(k)+'</small><b class="'+(i>1?color(d):'')+'">'+esc(v)+'</b></div>').join('')+'</article>'
+ html+='<div class="note"><b>'+esc(r.summary)+'</b>'
+ if(r.detail.gross!==undefined)html+='末级分组核算　支付变化 '+fmt(r.detail.gross,true)+'　−　退款变化 ('+fmt(r.detail.refund,true)+')　=　净变化 '+fmt(r.detail.gross-r.detail.refund,true)
+ html+='</div><section>'
+ r.steps.forEach(({axis,rows},i)=>{
+  const mx=Math.max(1,...rows.map(x=>Math.abs(x.delta)))
+  html+='<article><h2>0'+(i+1)+'　'+(i?esc(r.steps[i-1].rows[0].key)+' / ':'')+labels[axis]+'贡献</h2><small>相对上期的差额，按同向贡献排序</small>'
+  rows.forEach(x=>{let v=x.delta,w=Math.abs(v)/mx*50
+   html+='<div class="row"><span>'+esc(x.key)+'</span><div class="rail"><div style="'+(v<0?'right':'left')+':50%;width:'+w+'%;background:'+(v<0?'#dc7754':'#168d7c')+'"></div></div><em class="'+color(v)+'">'+fmt(v,true)+'</em></div>'})
+  html+='</article>'
+ })
+ html+='</section><details open><summary>执行轨迹 · '+r.trace.length+' 步</summary>'+r.trace.map(x=>'<div class="log"><span>'+esc(x.name)+'</span>'+esc(x.text)+'</div>').join('')+'</details>'
+ html+='<details><summary>核对 SQL 和原始结果 · '+r.evidence.length+' 份证据</summary>'+r.evidence.map(x=>'<h3>'+esc(x.tool)+'</h3><pre>'+esc(x.sql+'\n\n'+JSON.stringify(x.params)+'\n'+JSON.stringify(x.rows,null,2))+'</pre>').join('')+'</details>'
+ out.innerHTML=html
+}
+let seq=0
+async function run(q){let n=++seq;field.value=q;Array.from(tabs.children).forEach(b=>b.classList.toggle('active',b.textContent===q));out.textContent='正在核对…'
+ try{const r=cache?cache[q]:await (await fetch('/analyse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})})).json();if(seq===n)render(r)}
+ catch{if(seq===n)out.textContent='无法读取结果，请确认服务正在运行。'}}
+qs.forEach(q=>{let b=document.createElement('button');b.textContent=q;b.onclick=()=>run(q);tabs.appendChild(b)})
+$('form').onsubmit=e=>{e.preventDefault();run(field.value)};field.onchange=()=>{if(cache)run(field.value)};run(qs[0])
+</script></body></html>
