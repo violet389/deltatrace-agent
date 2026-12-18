@@ -1,0 +1,439 @@
+{
+  "questions": [
+    {
+      "question": "哪个渠道净销售额增长最多？",
+      "expected": [
+        "平台店",
+        16000
+      ],
+      "status": "ok",
+      "summary": "净销售额减少¥6,709.00。其中平台店增加¥160.00。",
+      "passed": true
+    },
+    {
+      "question": "哪个渠道净销售额增长最大？",
+      "expected": [
+        "平台店",
+        16000
+      ],
+      "status": "ok",
+      "summary": "净销售额减少¥6,709.00。其中平台店增加¥160.00。",
+      "passed": true
+    },
+    {
+      "question": "哪个渠道净销售额下降最大？",
+      "expected": [
+        "直播间",
+        -641700
+      ],
+      "status": "ok",
+      "summary": "净销售额减少¥6,709.00。其中直播间减少¥6,417.00。",
+      "passed": true
+    },
+    {
+      "question": "11月净销售额比10月下降了多少？",
+      "expected": [
+        null,
+        -670900
+      ],
+      "status": "ok",
+      "summary": "净销售额减少¥6,709.00。其中直播间减少¥6,417.00。该分组内耳机减少¥4,350.00。",
+      "passed": true
+    },
+    {
+      "question": "直播间耳机净销售额",
+      "expected": [
+        null,
+        -435000
+      ],
+      "status": "ok",
+      "summary": "净销售额减少¥4,350.00。",
+      "passed": true
+    },
+    {
+      "question": "按渠道分析净销售额",
+      "expected": [
+        null,
+        -670900
+      ],
+      "status": "ok",
+      "summary": "净销售额减少¥6,709.00。其中直播间减少¥6,417.00。该分组内耳机减少¥4,350.00。",
+      "passed": true
+    },
+    {
+      "question": "平台店净销售额",
+      "expected": [
+        null,
+        16000
+      ],
+      "status": "ok",
+      "summary": "净销售额增加¥160.00。其中键盘增加¥439.00。",
+      "passed": true
+    },
+    {
+      "question": "自营站实收",
+      "expected": [
+        null,
+        -45200
+      ],
+      "status": "ok",
+      "summary": "净销售额减少¥452.00。其中键盘减少¥714.00。",
+      "passed": true
+    },
+    {
+      "question": "直播间订单量怎么变化",
+      "expected": [
+        null,
+        -26
+      ],
+      "status": "ok",
+      "summary": "订单量减少26 单。其中耳机减少20 单。",
+      "passed": true
+    },
+    {
+      "question": "退款金额",
+      "expected": [
+        null,
+        180900
+      ],
+      "status": "ok",
+      "summary": "退款金额增加¥1,809.00。其中键盘增加¥653.00。该分组内直播间增加¥240.00。",
+      "passed": true
+    },
+    {
+      "question": "耳机支付金额按渠道分析",
+      "expected": [
+        null,
+        -372200
+      ],
+      "status": "ok",
+      "summary": "支付金额减少¥3,722.00。其中直播间减少¥4,210.00。",
+      "passed": true
+    },
+    {
+      "question": "销售额怎么样？",
+      "expected": [
+        null,
+        null
+      ],
+      "status": "clarify",
+      "summary": "请指定一个指标。销售额扣除退款吗？可选择净销售额、支付金额、退款金额或订单量。",
+      "passed": true
+    },
+    {
+      "question": "净销售额同比",
+      "expected": [
+        null,
+        null
+      ],
+      "status": "clarify",
+      "summary": "只支持两个月的单指标差额比较，请确认指标与范围。",
+      "passed": true
+    },
+    {
+      "question": "利润率",
+      "expected": [
+        null,
+        null
+      ],
+      "status": "clarify",
+      "summary": "只支持两个月的单指标差额比较，请确认指标与范围。",
+      "passed": true
+    },
+    {
+      "question": "2019年订单量",
+      "expected": [
+        null,
+        null
+      ],
+      "status": "clarify",
+      "summary": "只支持两个月的单指标差额比较，请确认指标与范围。",
+      "passed": true
+    },
+    {
+      "question": "平台店和自营站净销售额",
+      "expected": [
+        null,
+        null
+      ],
+      "status": "clarify",
+      "summary": "每个维度最多选一个筛选值。",
+      "passed": true
+    },
+    {
+      "question": "订单量和支付金额",
+      "expected": [
+        null,
+        null
+      ],
+      "status": "clarify",
+      "summary": "请指定一个指标。销售额扣除退款吗？可选择净销售额、支付金额、退款金额或订单量。",
+      "passed": true
+    },
+    {
+      "question": "不含耳机的净收入",
+      "expected": [
+        null,
+        null
+      ],
+      "status": "clarify",
+      "summary": "只支持两个月的单指标差额比较，请确认指标与范围。",
+      "passed": true
+    }
+  ],
+  "pressure": {
+    "mode": "in-process FastAPI TestClient, SQLite, local, no network",
+    "workers": 4,
+    "n": 40,
+    "ok": 40,
+    "p50_ms": 90.5,
+    "p95_ms": 149
+  },
+  "retail": {
+    "source": "D. Chen, Online Retail, UCI, 2015, CC BY 4.0, https://doi.org/10.24432/C5BW33",
+    "rows": 541909,
+    "invoices": 17581,
+    "cases": [
+      {
+        "question": "2月比1月订单量变化多少",
+        "expected": [
+          1086,
+          1100
+        ],
+        "actual": [
+          1086,
+          1100
+        ],
+        "passed": true
+      },
+      {
+        "question": "2月比1月商品金额变化多少",
+        "expected": [
+          69136456,
+          52363189
+        ],
+        "actual": [
+          69136456,
+          52363189
+        ],
+        "passed": true
+      },
+      {
+        "question": "3月比2月订单量变化多少",
+        "expected": [
+          1100,
+          1454
+        ],
+        "actual": [
+          1100,
+          1454
+        ],
+        "passed": true
+      },
+      {
+        "question": "3月比2月商品金额变化多少",
+        "expected": [
+          52363189,
+          71763936
+        ],
+        "actual": [
+          52363189,
+          71763936
+        ],
+        "passed": true
+      },
+      {
+        "question": "4月比3月订单量变化多少",
+        "expected": [
+          1454,
+          1246
+        ],
+        "actual": [
+          1454,
+          1246
+        ],
+        "passed": true
+      },
+      {
+        "question": "4月比3月商品金额变化多少",
+        "expected": [
+          71763936,
+          53780862
+        ],
+        "actual": [
+          71763936,
+          53780862
+        ],
+        "passed": true
+      },
+      {
+        "question": "5月比4月订单量变化多少",
+        "expected": [
+          1246,
+          1681
+        ],
+        "actual": [
+          1246,
+          1681
+        ],
+        "passed": true
+      },
+      {
+        "question": "5月比4月商品金额变化多少",
+        "expected": [
+          53780862,
+          77053602
+        ],
+        "actual": [
+          53780862,
+          77053602
+        ],
+        "passed": true
+      },
+      {
+        "question": "6月比5月订单量变化多少",
+        "expected": [
+          1681,
+          1533
+        ],
+        "actual": [
+          1681,
+          1533
+        ],
+        "passed": true
+      },
+      {
+        "question": "6月比5月商品金额变化多少",
+        "expected": [
+          77053602,
+          76173990
+        ],
+        "actual": [
+          77053602,
+          76173990
+        ],
+        "passed": true
+      },
+      {
+        "question": "7月比6月订单量变化多少",
+        "expected": [
+          1533,
+          1475
+        ],
+        "actual": [
+          1533,
+          1475
+        ],
+        "passed": true
+      },
+      {
+        "question": "7月比6月商品金额变化多少",
+        "expected": [
+          76173990,
+          71922119
+        ],
+        "actual": [
+          76173990,
+          71922119
+        ],
+        "passed": true
+      },
+      {
+        "question": "8月比7月订单量变化多少",
+        "expected": [
+          1475,
+          1360
+        ],
+        "actual": [
+          1475,
+          1360
+        ],
+        "passed": true
+      },
+      {
+        "question": "8月比7月商品金额变化多少",
+        "expected": [
+          71922119,
+          74807632
+        ],
+        "actual": [
+          71922119,
+          74807632
+        ],
+        "passed": true
+      },
+      {
+        "question": "9月比8月订单量变化多少",
+        "expected": [
+          1360,
+          1837
+        ],
+        "actual": [
+          1360,
+          1837
+        ],
+        "passed": true
+      },
+      {
+        "question": "9月比8月商品金额变化多少",
+        "expected": [
+          74807632,
+          105859017
+        ],
+        "actual": [
+          74807632,
+          105859017
+        ],
+        "passed": true
+      },
+      {
+        "question": "10月比9月订单量变化多少",
+        "expected": [
+          1837,
+          2040
+        ],
+        "actual": [
+          1837,
+          2040
+        ],
+        "passed": true
+      },
+      {
+        "question": "10月比9月商品金额变化多少",
+        "expected": [
+          105859017,
+          115497930
+        ],
+        "actual": [
+          105859017,
+          115497930
+        ],
+        "passed": true
+      },
+      {
+        "question": "11月比10月订单量变化多少",
+        "expected": [
+          2040,
+          2769
+        ],
+        "actual": [
+          2040,
+          2769
+        ],
+        "passed": true
+      },
+      {
+        "question": "11月比10月商品金额变化多少",
+        "expected": [
+          115497930,
+          150949633
+        ],
+        "actual": [
+          115497930,
+          150949633
+        ],
+        "passed": true
+      }
+    ]
+  }
+}

@@ -7,15 +7,19 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, ConfigDict
 
-from ledger import DIMS, LABEL
+from ledger import DIMS, LABEL, METRICS, PERIODS
+from semantic import CARDS, retrieve
 
 
 class Plan(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     metric: Literal["net", "gross", "refund", "orders"]
     dimension: Literal["channel", "category", "auto"]
-    channel: Literal["自营站", "平台店", "直播间"] | None
-    category: Literal["耳机", "键盘", "音箱"] | None
+    channel: Literal["自营站", "平台店", "直播间", "英国", "海外"] | None
+    category: Literal["耳机", "键盘", "音箱", "单品订单", "多品订单"] | None
+
+    rank: Literal["up", "down", "auto"] = "auto"
+    periods: tuple[str, str] = PERIODS
 
     def filters(self):
         return {k: getattr(self, k) for k in DIMS if getattr(self, k)}
@@ -25,41 +29,100 @@ class Clarify(ValueError):
     pass
 
 
-def local(question):
+MONTH = re.compile(r"(?:(20\d\d)年)?(1[012]|0?[1-9])月")
+
+
+def window(q, available, previous):
+    found = MONTH.findall(q)
+    if not found:
+        prior = tuple(previous.get("periods", ()))
+        if len(prior) == 2 and set(prior) <= set(available):
+            return prior
+        return tuple(available[-2:]) if len(available) >= 2 else PERIODS
+    selected = []
+    for year, m in found:
+        options = [
+            p
+            for p in available
+            if p.endswith(f"-{int(m):02d}") and (not year or p.startswith(year))
+        ]
+        if len(options) != 1:
+            raise Clarify("月份不在数据范围内或有多个年份，请明确年月。")
+        selected.append(options[0])
+    if len(selected) == 1:
+        y, m = map(int, selected[0].split("-"))
+        prior = f"{y - (m == 1):04d}-{(m - 2) % 12 + 1:02d}"
+        if prior not in available:
+            raise Clarify("缺少上一个月，无法计算环比。")
+        selected.insert(0, prior)
+    if len(selected) != 2 or len(set(selected)) != 2:
+        raise Clarify("请指定两个不同月份。")
+    if "比" in q and "对比" not in q and selected[0] < selected[1]:
+        raise Clarify("请按较晚月份比早期月份的顺序提问。")
+    return tuple(sorted(selected))
+
+
+def local(question, data=None, previous=None):
+    previous = previous or {}
+    dims = data.dims if data else DIMS
+    available = data.periods if data else list(PERIODS)
+    q = question.strip()
+    periods = window(q, available, previous)
+    q = MONTH.sub("", q)
     if re.search(
-        "同比|上周|昨天|今天|周末|季度|今年|去年|上月|[0-9]|[一二三四五六七八九十]+月|每天|利润|客单|转化|用户|成本|占比|退款率|预测|排除|除了|不含|不要|对比.*和|删除|更新|SQL",
-        question,
+        r"同比|上周|昨天|今天|周末|季度|今年|去年|上月|[0-9]|[一二三四五六七八九十]+月|每天|利润|客单|转化|用户|成本|占比|退款率|预测|排除|除了|不含|不要|删除|更新|SQL|增幅|跌幅|增长率|百分比|增长速度",
+        q,
         re.IGNORECASE,
     ):
-        raise Clarify(
-            "当前仅支持演示期 11 月与 10 月的单指标比较，可按渠道或品类分析。"
-        )
-    aliases = {
-        "net": ["净销售额", "净销售", "净收入", "扣除退款", "实收"],
-        "gross": ["支付金额", "支付额", "成交额", "GMV", "毛销售"],
-        "refund": ["退款额", "退款金额", "退了多少钱"],
-        "orders": ["订单量", "订单数", "单量", "多少单"],
-    }
+        raise Clarify("只支持两个月的单指标差额比较，请确认指标与范围。")
+    aliases = {k: card[0].split() for k, card in CARDS.items()}
     metrics = [
-        k
-        for k, terms in aliases.items()
-        if any(t.lower() in question.lower() for t in terms)
+        k for k, terms in aliases.items() if any(t.lower() in q.lower() for t in terms)
     ]
+    follow = bool(
+        previous
+        and (not metrics or re.search("那|再看|只看|换成|改看|继续|其中|还有", q))
+    )
+    if not metrics and follow and "销售额" not in q:
+        metrics = [previous["metric"]]
     if len(metrics) != 1:
         raise Clarify(
             "请指定一个指标。销售额扣除退款吗？可选择净销售额、支付金额、退款金额或订单量。"
         )
-    filters = {}
-    for key, opts in DIMS.items():
-        matches = [v for v in opts if v in question]
+    if data and data.public and metrics[0] not in ("orders", "gross"):
+        raise Clarify("公开样本仅统计正向发票的订单量与商品金额。")
+    labels = {"channel": "地区", "category": "类型"} if data and data.public else LABEL
+    filters = dict(previous.get("filters", {})) if follow else {}
+    if "全部" in q or "全店" in q:
+        filters.clear()
+    for key, opts in dims.items():
+        matches = [v for v in opts if v in q]
         if len(matches) > 1:
-            raise Clarify("每个维度最多选一个筛选值，或直接按该维度拆解。")
-        filters[key] = matches[0] if matches else None
-    dims = [k for k, label in LABEL.items() if label in question and not filters[k]]
-    # Reject unknown content instead of silently widening the filter.
-    known = [x for values in aliases.values() for x in values] + [
-        x for values in DIMS.values() for x in values
-    ]
+            raise Clarify("每个维度最多选一个筛选值。")
+        if labels[key] in q and not matches:
+            filters.pop(key, None)
+        if matches:
+            filters[key] = matches[0]
+    axes = [k for k, t in labels.items() if t in q and k not in filters]
+    if (
+        not axes
+        and follow
+        and previous.get("dimension") in dims
+        and previous["dimension"] not in filters
+    ):
+        axes = [previous["dimension"]]
+    up = bool(re.search("增|涨|升|多了", q))
+    down = bool(re.search("降|跌|滑|减|少了", q))
+    if up and down:
+        raise Clarify("请一次选择一个变化方向。")
+    rank = "up" if up else "down" if down else "auto"
+    if not re.search("最多|最大|最高|最少|哪个|哪类|哪种|第一|最明显|最大的是", q):
+        rank = "auto"
+    if "最少" in q:
+        raise Clarify("当前支持最大增量、最大降量或总体变化。")
+    known = [
+        t for values in (*aliases.values(), *dims.values()) for t in values
+    ] + list(labels.values())
     known += [
         "帮我",
         "看看",
@@ -96,8 +159,6 @@ def local(question):
         "各",
         "按",
         "的",
-        "渠道",
-        "品类",
         "趋势",
         "了",
         "吗",
@@ -106,18 +167,93 @@ def local(question):
         "和",
         "从",
         "贡献",
+        "比",
+        "那",
+        "只看",
+        "再看",
+        "只",
+        "换成",
+        "改看",
+        "继续",
+        "其中",
+        "还有",
+        "最多",
+        "第一",
+        "最高",
+        "哪类",
+        "哪种",
+        "最明显",
+        "哪个",
+        "全部",
+        "全店",
+        "是",
+        "上涨",
+        "下跌",
+        "多了",
+        "少了",
+        "具体",
+        "分别",
+        "什么",
+        "多少",
+        "响应",
+        "这一项",
+        "呀",
+        "请",
+        "查询",
+        "每个",
     ]
     rest = re.sub(
         "|".join(map(re.escape, sorted(known, key=len, reverse=True))),
         "",
-        question,
+        q,
         flags=re.IGNORECASE,
     )
-    if re.search(r"[\w]", rest):
-        raise Clarify("有未识别的范围或条件，请使用渠道、品类或页面示例重新提问。")
+    if re.search(r"\w", rest) or (
+        not metrics or (not q.strip("？? ") and not MONTH.findall(question))
+    ):
+        raise Clarify("有未识别的范围或条件，请明确指标和维度。")
     return Plan(
-        metric=metrics[0], dimension=dims[0] if len(dims) == 1 else "auto", **filters
+        metric=metrics[0],
+        dimension=axes[0] if len(axes) == 1 else "auto",
+        rank=rank,
+        periods=periods,
+        channel=filters.get("channel"),
+        category=filters.get("category"),
     )
+
+
+def plan(question, remote=None, data=None, previous=None):
+    base = local(question, data, previous)
+    if remote is None:
+        return base, "local"
+    try:
+        if hasattr(remote, "propose"):
+            proposed = remote.propose(
+                question, base, retrieve(question, METRICS, base.metric)
+            )
+        else:
+            proposed = remote(question)
+        if (
+            proposed.metric != base.metric
+            or proposed.filters() != base.filters()
+            or proposed.rank != base.rank
+            or proposed.periods != base.periods
+        ):
+            raise ValueError("scope conflict")
+        if base.dimension != "auto" and proposed.dimension != base.dimension:
+            raise ValueError("dimension conflict")
+        if proposed.dimension in proposed.filters():
+            raise ValueError("fixed axis")
+        return proposed, "model"
+    except (
+        httpx.HTTPError,
+        ValueError,
+        KeyError,
+        IndexError,
+        TypeError,
+        AttributeError,
+    ):
+        return base, "fallback"
 
 
 def request_tool(question, client, url, key, model):
@@ -154,31 +290,6 @@ def request_tool(question, client, url, key, model):
     if len(calls) != 1 or calls[0]["function"]["name"] != "compare":
         raise ValueError("invalid tool")
     return Plan.model_validate_json(calls[0]["function"]["arguments"])
-
-
-def plan(question, remote=None):
-    base = local(question)
-    if remote is None:
-        return base, "local"
-    try:
-        proposed = remote(question)
-        # Deterministic extraction binds explicit scope. Model can only rank unspecified dimensions.
-        if proposed.metric != base.metric or proposed.filters() != base.filters():
-            raise ValueError("scope conflict")
-        if base.dimension != "auto" and proposed.dimension != base.dimension:
-            raise ValueError("dimension conflict")
-        if proposed.dimension in proposed.filters():
-            raise ValueError("fixed axis")
-        return proposed, "model"
-    except (
-        httpx.HTTPError,
-        ValueError,
-        KeyError,
-        IndexError,
-        TypeError,
-        AttributeError,
-    ):
-        return base, "fallback"
 
 
 def configured_model(question):

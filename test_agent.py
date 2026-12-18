@@ -175,4 +175,4 @@ def test_api():
         assert client.post("/analyse", json={"question": "x" * 161}).status_code == 422
         for q in QUESTIONS:
             r = client.post("/analyse", json={"question": q}).json()
-            assert r["status"] == ("clarify" if q == QUESTIONS[-1] else "ok")
+            assert r["status"] == ("clarify" if q == "销售额怎么样？" else "ok")

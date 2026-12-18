@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DT_ADMIN_PASS:?set DT_ADMIN_PASS}
+      DT_DB_PASS: ${DT_DB_PASS:?set DT_DB_PASS}
+      POSTGRES_DB: deltatrace
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init_db.sql:/docker-entrypoint-initdb.d/10-delta.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d deltatrace"]
+      interval: 4s
+      timeout: 3s
+      retries: 15
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server","--maxmemory","96mb","--maxmemory-policy","noeviction","--save",""]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 4s
+      timeout: 3s
+      retries: 15
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      DELTA_MODE: private
+      DELTA_USERS: '${DELTA_USERS:?configure private API tokens}'
+      DELTA_DB: postgresql+psycopg://delta:${DT_DB_PASS:?set DT_DB_PASS}@db/deltatrace
+      DELTA_REDIS: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8717:8717"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8717/ready', timeout=3)"]
+      interval: 8s
+      timeout: 5s
+      retries: 10
+volumes:
+  pgdata:

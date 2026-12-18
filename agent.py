@@ -8,7 +8,6 @@ from ledger import (
     DIMS,
     LABEL,
     METRICS,
-    PERIODS,
     control_totals,
     database,
     observe,
@@ -16,10 +15,13 @@ from ledger import (
     scope,
 )
 from planner import Clarify, plan
+from semantic import link, retrieve
 
 
 class State(TypedDict, total=False):
+    rank: str
     metric: str
+    no_match: bool
     filters: dict
     axes: list
     trace: list
@@ -43,9 +45,9 @@ def event(s, name, text):
     return s["trace"] + [{"name": name, "text": text}]
 
 
-def build(db):
+def build(db, brain=None):
     def inspect(s):
-        where, args = scope(s["filters"])
+        where, args = scope(s["filters"], db.periods, db.dims)
         sql = (
             "SELECT COUNT(*) FROM (SELECT r.oid FROM refunds r JOIN orders o ON o.oid=r.oid "
             "WHERE " + where + " GROUP BY r.oid HAVING COUNT(*)>1)"
@@ -70,7 +72,7 @@ def build(db):
 
     def query(s):
         r = observe(db, s["metric"], filters=s["filters"], rolled=s["rolled"])
-        found = r["periods"] == list(PERIODS)
+        found = r["periods"] == list(db.periods)
         return {
             "total": r["rows"][0] if found else {},
             "status": "check" if found else "empty",
@@ -106,10 +108,15 @@ def build(db):
 
     def explore(s):
         metric = s["metric"]
-        sign = 1 if s["total"]["delta"] > 0 else -1
+        sign = {"up": 1, "down": -1, "auto": 1 if s["total"]["delta"] > 0 else -1}[
+            s["rank"]
+        ]
         options = []
         evidence = list(s["evidence"])
-        for axis in s["axes"]:
+        axes = s["axes"]
+        if brain and len(axes) > 1:
+            axes = brain.decide(s["total"], axes)
+        for axis in axes:
             r = observe(db, metric, axis, s["filters"], s["rolled"])
             evidence.append(dict(r, tool="按" + LABEL[axis] + "拆解"))
             if any(
@@ -125,15 +132,24 @@ def build(db):
         step = max(options, key=lambda v: sign * v["rows"][0]["delta"])
         axis = step["axis"]
         top = step["rows"][0]
+        if top["delta"] * sign <= 0:
+            return {
+                "no_match": True,
+                "axes": [],
+                "evidence": evidence,
+                "trace": event(s, "方向核验", "没有符合所选方向的分组。"),
+            }
         selection = {**s["filters"], axis: top["key"]}
         trace = event(
             s,
             "定位贡献",
-            f"按{'、'.join(LABEL[a] for a in s['axes'])}比较同向变动，优先检查「{top['key']}」。",
+            f"按{'、'.join(db.labels[a] for a in axes)}比较指定方向的变动，优先检查「{top['key']}」。",
         )
         return {
             "steps": s["steps"] + [step],
-            "axes": [a for a in DIMS if a not in selection],
+            "axes": [a for a in DIMS if a not in selection]
+            if s["rank"] == "auto"
+            else [],
             "filters": selection,
             "total": top,
             "evidence": evidence,
@@ -163,6 +179,8 @@ def build(db):
             + (fmt(metric, abs(change)) if change else "")
             + "。"
         )
+        if s.get("no_match"):
+            text += "没有增长的分组。" if s["rank"] == "up" else "没有下降的分组。"
         for index, step in enumerate(s["steps"]):
             row = step["rows"][0]
             label = ("其中" if index == 0 else "该分组内") + row["key"]
@@ -188,7 +206,7 @@ def build(db):
             return "query"
         if s["status"] == "blocked":
             return END
-        if s["axes"] and s["total"]["delta"]:
+        if s["axes"] and (s["total"]["delta"] or s["rank"] != "auto"):
             return "explore"
         return "explain"
 
@@ -206,41 +224,147 @@ def build(db):
     return g.compile()
 
 
-def analyse(question, data=None, remote=None):
+def analyse(
+    question,
+    data=None,
+    remote=None,
+    *,
+    previous=None,
+    team=True,
+    emit=None,
+    scope_channel=None,
+):
+    data = data if data is not None else sample()
     try:
-        p, policy = plan(question, remote)
+        p, policy = plan(question, remote, data, previous)
     except Clarify as exc:
-        return {"status": "clarify", "summary": str(exc), "trace": []}
-    axes = [a for a in DIMS if a not in p.filters() and p.dimension in ("auto", a)]
-    with database(data if data is not None else sample()) as db:
-        s = build(db).invoke(
-            {
-                "metric": p.metric,
-                "filters": p.filters(),
-                "axes": axes,
-                "trace": [
-                    {
-                        "name": "制定计划",
-                        "text": {
-                            "local": "本地规则",
-                            "model": "模型规划",
-                            "fallback": "模型异常，回退本地规则",
-                        }[policy]
-                        + " · "
-                        + METRICS[p.metric],
-                    }
-                ],
-                "steps": [],
-                "policy": policy,
-            },
-            config={"recursion_limit": 10},
+        answer = {"status": "clarify", "summary": str(exc), "trace": []}
+        if (
+            hasattr(remote, "suggest")
+            and not data.public
+            and not scope_channel
+            and not previous
+            and not any(
+                x in question
+                for x in (
+                    "未知",
+                    "销售额怎么样",
+                    "同比",
+                    "删除",
+                    "利润",
+                    "率",
+                    "月",
+                    "排除",
+                    "不含",
+                )
+            )
+        ):
+            candidate = remote.suggest(question, retrieve(question, METRICS))
+            if candidate:
+                answer["proposal"] = candidate
+                answer["summary"] += (
+                    " 若下面的口径与所有筛选条件一致，请重新提交该问题确认："
+                    + candidate
+                )
+        return answer
+    if scope_channel:
+        if p.channel and p.channel != scope_channel:
+            return {"status": "forbidden", "summary": "渠道超出授权范围", "trace": []}
+        p = p.model_copy(
+            update={
+                "channel": scope_channel,
+                "dimension": "auto" if p.dimension == "channel" else p.dimension,
+            }
         )
+    axes = [a for a in DIMS if a not in p.filters() and p.dimension in ("auto", a)]
+    brain = remote if policy == "model" and hasattr(remote, "decide") else None
+    labels = {"channel": "地区", "category": "类型"} if data.public else LABEL
+    cards = retrieve(
+        question, ("orders", "gross") if data.public else METRICS, p.metric
+    )
+    with database(data, p.periods) as db:
+        db.labels = labels
+        columns = link(db, p.metric)
+        initial = {
+            "metric": p.metric,
+            "filters": p.filters(),
+            "axes": axes,
+            "rank": p.rank,
+            "trace": [
+                {
+                    "name": "制定计划",
+                    "text": {
+                        "local": "本地规则",
+                        "model": "模型规划",
+                        "fallback": "回退本地规则",
+                    }[policy]
+                    + " · "
+                    + METRICS[p.metric]
+                    + " · "
+                    + cards[0]["definition"],
+                }
+            ],
+            "steps": [],
+            "policy": policy,
+        }
+        seen = 0
+        for s in build(db, brain).stream(
+            initial, config={"recursion_limit": 10}, stream_mode="values"
+        ):
+            if emit:
+                for t in s["trace"][seen:]:
+                    emit(t)
+            seen = len(s["trace"])
     if s["status"] != "ok":
         return {
             "status": s["status"],
             "trace": s["trace"],
             "summary": "数据不足或对账失败，未生成分析。",
         }
+    if team:
+        # Review on raw rows, independently of the SQL layer (and before releasing a report).
+        from reviewer import verify
+
+        failure = verify(data, p, s)
+        if failure:
+            return {
+                "status": "blocked",
+                "summary": "独立复核未通过，暂停输出。",
+                "trace": event(s, "独立复核", failure),
+            }
+        if brain:
+            verdict = brain.review(
+                p.metric,
+                s["total"],
+                dict(
+                    s["detail"],
+                    delta=s["steps"][-1]["rows"][0]["delta"]
+                    if s["steps"]
+                    else s["total"]["delta"],
+                ),
+            )
+            if verdict == "abstain":
+                return {
+                    "status": "blocked",
+                    "summary": "模型复核请求人工检查。",
+                    "trace": s["trace"],
+                }
+        s["review"] = "independent"
     s["initial"] = p.filters()
-    s["periods"] = list(PERIODS)
+    s["periods"] = list(p.periods)
+    s["labels"] = labels
+    s["currency"] = "GBP" if data.public else "CNY"
+    if data.public:
+        s["summary"] = (
+            s["summary"].replace("¥", "£").replace("支付金额", "正向商品金额")
+        )
+    s["memory"] = {
+        "metric": p.metric,
+        "dimension": p.dimension,
+        "filters": p.filters(),
+        "periods": list(p.periods),
+    }
+    s["catalog"] = {"columns": columns, "cards": cards}
+    if hasattr(remote, "stats"):
+        s["model_stats"] = remote.stats
     return s

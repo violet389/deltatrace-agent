@@ -2,15 +2,16 @@
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DeltaTrace · 电商指标分析</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172743;font:15px/1.6 "Segoe UI","Microsoft Yahei",sans-serif}main,nav{max-width:1120px;padding:0 30px;margin:auto}header{background:#10233d;color:white}nav,.flex,.row,.totals,form,.tabs{display:flex;align-items:center;gap:12px}nav{height:66px;justify-content:space-between}strong{font-size:22px;letter-spacing:-.5px}nav span{color:#ced7e5;font-size:13px}i{color:#5de0c4;font-style:normal}main{padding-bottom:55px}h1{font-size:30px;margin:30px 0 4px;letter-spacing:-.7px}h2{font-size:17px;margin:0 0 12px}p{margin:4px 0}small,.muted{font-size:13px;color:#576982}input,select,button{font:inherit;border-radius:8px;padding:10px 16px;border:1px solid #d2dce9;background:white;color:inherit}input,select{flex:1;min-width:0}button{cursor:pointer;font-weight:600}button:hover{border-color:#147a70;color:#126a62}form{margin:18px 0 10px}form button,.active,.active:hover{background:#0c7069;color:white;border-color:#0c7069}form button:hover{background:#115450;color:white}.tabs{flex-wrap:wrap;gap:7px;margin-bottom:20px}.tabs button{font-weight:500;font-size:13px;padding:5px 10px}article,details{border-radius:13px;background:white;border:1px solid #dfe5ed;padding:21px 24px;min-width:0}.totals{align-items:stretch;gap:0;padding:19px 0}.totals div{flex:1;padding:0 24px;border-left:1px solid #e0e5ed}.totals div:first-child{border:0}b{display:block;font-size:25px;font-variant-numeric:tabular-nums;line-height:1.4}section{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}.row{font-size:14px;margin-top:12px}.row span{width:65px}.row em{text-align:right;width:96px;font-variant-numeric:tabular-nums;font-style:normal;font-weight:600}.rail{position:relative;flex:1;height:15px;background:#f1f4f8;border-radius:4px}.rail:after{position:absolute;left:50%;content:"";height:100%;border-left:1px solid #adbbcb}.rail div{position:absolute;height:100%;border-radius:3px}.down{color:#b04226}.up{color:#0f7165}.note{border-left:4px solid #128378;background:#e1f1ee;padding:14px 19px;border-radius:6px;line-height:1.85;margin:14px 0}.note b{font-size:15px}details{margin-top:12px;padding:14px 20px}summary{cursor:pointer;font-weight:600}pre{background:#10233d;color:#d8edf1;padding:16px;overflow:auto;border-radius:8px;font-size:13px}.log{padding:9px 0;border-bottom:1px solid #edf0f4}.log span{font-weight:bold;padding-right:14px}footer{margin-top:22px}label{display:none}
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#172743;font:15px/1.6 "Segoe UI","Microsoft Yahei",sans-serif}main,nav{max-width:1120px;padding:0 30px;margin:auto}header{background:#10233d;color:white}nav,.flex,.row,.totals,form,.tabs{display:flex;align-items:center;gap:12px}nav{height:66px;justify-content:space-between}strong{font-size:22px;letter-spacing:-.5px}nav span{color:#ced7e5;font-size:13px}i{color:#5de0c4;font-style:normal}main{padding-bottom:55px}h1{font-size:30px;margin:30px 0 4px;letter-spacing:-.7px}h2{font-size:17px;margin:0 0 12px}p{margin:4px 0}small,.muted{font-size:13px;color:#576982}input,select,button{font:inherit;border-radius:8px;padding:10px 16px;border:1px solid #d2dce9;background:white;color:inherit}input,select{flex:1;min-width:0}button{cursor:pointer;font-weight:600}button:hover{border-color:#147a70;color:#126a62}form{margin:18px 0 10px}form button,.active,.active:hover{background:#0c7069;color:white;border-color:#0c7069}form button:hover{background:#115450;color:white}.tabs{flex-wrap:wrap;gap:7px;margin:12px 0 20px}.tabs button{font-weight:500;font-size:13px;padding:5px 10px}article,details{border-radius:13px;background:white;border:1px solid #dfe5ed;padding:21px 24px;min-width:0}.totals{align-items:stretch;gap:0;padding:19px 0}.totals div{flex:1;padding:0 24px;border-left:1px solid #e0e5ed}.totals div:first-child{border:0}b{display:block;font-size:25px;font-variant-numeric:tabular-nums;line-height:1.4}section{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}.row{font-size:14px;margin-top:12px}.row span{width:65px}.row em{text-align:right;width:96px;font-variant-numeric:tabular-nums;font-style:normal;font-weight:600}.rail{position:relative;flex:1;height:15px;background:#f1f4f8;border-radius:4px}.rail:after{position:absolute;left:50%;content:"";height:100%;border-left:1px solid #adbbcb}.rail div{position:absolute;height:100%;border-radius:3px}.down{color:#b04226}.up{color:#0f7165}.note{border-left:4px solid #128378;background:#e1f1ee;padding:14px 19px;border-radius:6px;line-height:1.85;margin:14px 0}.note b{font-size:15px}details{margin-top:12px;padding:14px 20px}summary{cursor:pointer;font-weight:600}pre{background:#10233d;color:#d8edf1;padding:16px;overflow:auto;border-radius:8px;font-size:13px}.log{padding:9px 0;border-bottom:1px solid #edf0f4}.log span{font-weight:bold;padding-right:14px}footer{margin-top:22px}label{display:none}
 @media(max-width:720px){main,nav{padding:0 15px}nav span{font-size:11px}h1{font-size:24px}section{grid-template-columns:1fr}.totals{display:grid;grid-template-columns:1fr 1fr;row-gap:12px}.totals div{padding:0 12px}.totals div:nth-child(3){border:0}b{font-size:20px}article{padding:16px}strong{font-size:18px}.row{gap:5px}form{gap:5px}form button{padding:10px}.row em{width:84px}.tabs button{font-size:12px}footer{padding-bottom:30px}}
-</style></head>
+#session button,#session input{font-size:13px;padding:5px 9px} #session small{display:inline-block}details summary{overflow-wrap:anywhere}</style></head>
 <body>
 <header><nav><strong><i>◢</i> DeltaTrace</strong><span>电商经营分析　 /　合成数据</span></nav></header>
 <main>
 <h1>哪些因素带动了指标变化？</h1>
 <div class="muted" id="mode"></div>
 <form id="form"><label for="q">分析问题</label><input id="q" required maxlength="160"><button>开始分析</button></form>
+<div id="session" hidden><input id="key" type="password" placeholder="访问凭据（仅私有模式）" autocomplete="off" hidden> <button id="clear">清除会话</button> <small id="hint">可追问“那只看耳机呢？”</small></div>
 <div id="tabs" class="tabs"></div>
 <div id="out" aria-live="polite"></div>
 <footer class="muted">按订单所属月份统计，净销售额 = 支付金额 − 该批订单的累计退款。金额以人民币计，SQL 证据中单位为分。分组贡献描述差额，不代表因果关系。</footer>
@@ -29,25 +30,77 @@ function render(r){
  const fmt=(x,s=false)=>(x<0?'−':s&&x>0?'+':'')+(r.metric==='orders'?Math.abs(x)+' 单':'¥'+(Math.abs(x)/100).toLocaleString('en-US',{maximumFractionDigits:2}))
  const {before:a,after:b,delta:d}=r.total
  const title=Object.values(r.initial).join(' ')+' '+labels[r.metric]
- let html='<article class="totals">'+[['10 月 '+title,fmt(a)],['11 月 '+title,fmt(b)],['环比差额',fmt(d,true)],['环比变化',a>0?(d>0?'+':'')+(100*d/a).toFixed(2)+'%':'无可比基数']].map(([k,v],i)=>'<div><small>'+esc(k)+'</small><b class="'+(i>1?color(d):'')+'">'+esc(v)+'</b></div>').join('')+'</article>'
+ let html='<article class="totals">'+[[''+r.periods[0]+' '+title,fmt(a)],[''+r.periods[1]+' '+title,fmt(b)],['环比差额',fmt(d,true)],['环比变化',a>0?(d>0?'+':'')+(100*d/a).toFixed(2)+'%':'无可比基数']].map(([k,v],i)=>'<div><small>'+esc(k)+'</small><b class="'+(i>1?color(d):'')+'">'+esc(v)+'</b></div>').join('')+'</article>'
  html+='<div class="note"><b>'+esc(r.summary)+'</b>'
  if(r.detail.gross!==undefined)html+='末级分组核算　支付变化 '+fmt(r.detail.gross,true)+'　−　退款变化 ('+fmt(r.detail.refund,true)+')　=　净变化 '+fmt(r.detail.gross-r.detail.refund,true)
  html+='</div><section>'
  r.steps.forEach(({axis,rows},i)=>{
   const mx=Math.max(1,...rows.map(x=>Math.abs(x.delta)))
-  html+='<article><h2>0'+(i+1)+'　'+(i?esc(r.steps[i-1].rows[0].key)+' / ':'')+labels[axis]+'贡献</h2><small>相对上期的差额，按同向贡献排序</small>'
+  html+='<article><h2>0'+(i+1)+'　'+(i?esc(r.steps[i-1].rows[0].key)+' / ':'')+labels[axis]+'贡献</h2><small>相对上期的差额，按问题指定方向或总体变化排序</small>'
   rows.forEach(x=>{let v=x.delta,w=Math.abs(v)/mx*50
    html+='<div class="row"><span>'+esc(x.key)+'</span><div class="rail"><div style="'+(v<0?'right':'left')+':50%;width:'+w+'%;background:'+(v<0?'#dc7754':'#168d7c')+'"></div></div><em class="'+color(v)+'">'+fmt(v,true)+'</em></div>'})
   html+='</article>'
  })
  html+='</section><details open><summary>执行轨迹 · '+r.trace.length+' 步</summary>'+r.trace.map(x=>'<div class="log"><span>'+esc(x.name)+'</span>'+esc(x.text)+'</div>').join('')+'</details>'
- html+='<details><summary>核对 SQL 和原始结果 · '+r.evidence.length+' 份证据</summary>'+r.evidence.map(x=>'<h3>'+esc(x.tool)+'</h3><pre>'+esc(x.sql+'\n\n'+JSON.stringify(x.params)+'\n'+JSON.stringify(x.rows,null,2))+'</pre>').join('')+'</details>'
+ if(r.evidence) html+='<details><summary>核对 SQL 和原始结果 · '+r.evidence.length+' 份证据</summary>'+r.evidence.map(x=>'<h3>'+esc(x.tool)+'</h3><pre>'+esc(x.sql+'\n\n'+JSON.stringify(x.params)+'\n'+JSON.stringify(x.rows,null,2))+'</pre>').join('')+'</details>'
+ if(r.catalog)html+='<details><summary>指标定义与依赖字段</summary><p>'+esc(r.catalog.cards[0].definition)+'</p><small>'+esc(r.catalog.columns.join(' · '))+'</small></details>'
  out.innerHTML=html
 }
-let seq=0
-async function run(q){let n=++seq;field.value=q;Array.from(tabs.children).forEach(b=>b.classList.toggle('active',b.textContent===q));out.textContent='正在核对…'
- try{const r=cache?cache[q]:await (await fetch('/analyse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})})).json();if(seq===n)render(r)}
- catch{if(seq===n)out.textContent='无法读取结果，请确认服务正在运行。'}}
-qs.forEach(q=>{let b=document.createElement('button');b.textContent=q;b.onclick=()=>run(q);tabs.appendChild(b)})
-$('form').onsubmit=e=>{e.preventDefault();run(field.value)};field.onchange=()=>{if(cache)run(field.value)};run(qs[0])
+
+let seq=0,memory={},busy=false
+const headers=()=>({'Content-Type':'application/json',...($('key').value?{Authorization:'Bearer '+$('key').value}:{})})
+async function stream(q){
+ const res=await fetch('/stream',{method:'POST',headers:headers(),body:JSON.stringify({question:q,...memory})})
+ if(!res.ok)throw new Error((await res.json()).detail||'服务不可用')
+ const reader=res.body.pipeThrough(new TextDecoderStream()).getReader()
+ let buffer='',answer
+ while(true){
+  const {value,done}=await reader.read()
+  if(done)break
+  buffer+=value
+  const messages=buffer.split('\n\n');buffer=messages.pop()
+  for(const msg of messages){
+   if(!msg.startsWith('event: '))continue
+   const [event,data]=msg.split('\n')
+   const obj=JSON.parse(data.slice(6))
+   if(event==='event: error')throw new Error(obj.message)
+   if(event==='event: step')out.textContent=obj.name+' · '+obj.text
+   if(event==='event: result')answer=obj
+  }
+ }
+ if(!answer)throw new Error('连接中断，请清除会话后重试')
+ if(answer.session){memory={session:answer.session,version:answer.version};$('hint').textContent='第 '+answer.version+' 轮 · 可追问“那只看耳机呢？”'}
+ return answer
+}
+async function run(q,preset=false){
+ if(busy)return
+ busy=true;field.value=q
+ if(preset){memory={};$('hint').textContent='示例会开始一段新对话'}
+ Array.from(tabs.children).forEach(b=>b.classList.toggle('active',b.textContent===q));out.textContent='正在核对…'
+ try{render(cache?cache[q]:await stream(q))}
+ catch(e){out.textContent='未完成分析 · '+e.message}
+ finally{busy=false}
+}
+qs.forEach(q=>{let b=document.createElement('button');b.textContent=q;b.onclick=()=>run(q,true);tabs.appendChild(b)})
+$('form').onsubmit=e=>{e.preventDefault();run(field.value)}
+field.onchange=()=>{if(cache)run(field.value)}
+$('clear').onclick=async()=>{
+ if(busy)return
+ if(memory.session){const r=await fetch('/sessions/'+memory.session,{method:'DELETE',headers:headers()});if(!r.ok){out.textContent='清除失败，请重试';return}}
+ memory={};out.textContent='已清除当前会话';field.value='';$('hint').textContent='输入新问题'
+}
+$('key').oninput=()=>{memory={};out.textContent=''}
+async function init(){
+ if(!cache){
+  $('session').hidden=false
+  const info=await (await fetch('/health')).json()
+  if(info.private){
+   $('key').hidden=false;document.querySelector('nav span').textContent='私有数据 · 受限访问'
+   $('mode').textContent='按租户授权的订单月份分析，访问凭据仅保留在当前页面'
+   tabs.hidden=true;tabs.style.display='none';return
+  }
+ }
+ await run(qs[0])
+}
+init().catch(()=>{out.textContent='服务不可用'})
 </script></body></html>

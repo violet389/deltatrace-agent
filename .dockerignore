@@ -1,0 +1,15 @@
+**
+!requirements.txt
+!agent.py
+!planner.py
+!ledger.py
+!service.py
+!storage.py
+!semantic.py
+!reasoner.py
+!reviewer.py
+!app.py
+!importer.py
+!index.html
+!example/
+!example/*.csv

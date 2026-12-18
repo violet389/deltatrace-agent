@@ -22,6 +22,24 @@ PERIODS = ("2026-10", "2026-11")
 class Ledger:
     orders: list
     refunds: list
+    public: bool = False
+
+    @property
+    def periods(self):
+        return sorted({o[1] for o in self.orders})
+
+    @property
+    def dims(self):
+        return (
+            {"channel": ("英国", "海外"), "category": ("单品订单", "多品订单")}
+            if self.public
+            else DIMS
+        )
+
+
+class Connection(sqlite3.Connection):
+    periods = PERIODS
+    dims = DIMS
 
 
 def sample(seed=17, scenario="demo"):
@@ -53,8 +71,10 @@ def sample(seed=17, scenario="demo"):
 
 
 @contextmanager
-def database(data):
-    con = sqlite3.connect(":memory:")
+def database(data, periods=PERIODS):
+    con = sqlite3.connect(":memory:", factory=Connection)
+    con.periods = tuple(periods)
+    con.dims = data.dims
     try:
         con.executescript("""
         PRAGMA foreign_keys=ON;
@@ -76,22 +96,22 @@ def database(data):
         con.close()
 
 
-def scope(filters):
+def scope(filters, periods=PERIODS, dims=DIMS):
     if not filters.keys() <= DIMS.keys() or any(
-        v not in DIMS[k] for k, v in filters.items()
+        v not in dims[k] for k, v in filters.items()
     ):
         raise ValueError("无效筛选条件")
     return " AND ".join(["period IN (?,?)"] + [f"o.{k}=?" for k in filters]), [
-        *PERIODS,
+        *periods,
         *filters.values(),
     ]
 
 
-def compile_query(metric, dimension, filters, rolled):
+def compile_query(metric, dimension, filters, rolled, periods=PERIODS, dims=DIMS):
     """SQL identifiers come exclusively from fixed enums. No model SQL endpoint."""
     if dimension is not None and dimension not in DIMS:
         raise ValueError("未知维度")
-    where, args = scope(filters)
+    where, args = scope(filters, periods, dims)
     field = "o." + dimension if dimension else "'全部'"
     expr = {
         "gross": "SUM(o.gross)",
@@ -112,12 +132,12 @@ def compile_query(metric, dimension, filters, rolled):
 
 def observe(db, metric, dimension=None, filters=None, rolled=True):
     filters = filters or {}
-    sql, params = compile_query(metric, dimension, filters, rolled)
+    sql, params = compile_query(metric, dimension, filters, rolled, db.periods, db.dims)
     cells = {}
     seen = set()
     for period, key, value in db.execute(sql, params):
         seen.add(period)
-        cells.setdefault(key, [0, 0])[PERIODS.index(period)] = value
+        cells.setdefault(key, [0, 0])[db.periods.index(period)] = value
     rows = [
         {"key": key, "before": a, "after": b, "delta": b - a}
         for key, (a, b) in sorted(cells.items())
@@ -127,9 +147,9 @@ def observe(db, metric, dimension=None, filters=None, rolled=True):
 
 def control_totals(db, metric, filters):
     # Independent reconciliation without summing a joined order column.
-    where, params = scope(filters)
+    where, params = scope(filters, db.periods, db.dims)
     totals = []
-    for month in PERIODS:
+    for month in db.periods:
         clause = where + " AND o.period=?"
         args = params + [month]
         n, gross = db.execute(

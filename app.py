@@ -1,19 +1,20 @@
-"""Run with python app.py. Web requests never trigger cloud calls."""
+"""Run with python app.py. External models are opt-in."""
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field
 
 from agent import analyse
 from importer import load
 from planner import configured_model
+from reasoner import DeepSeek
+from service import create
 
-app = FastAPI(title="DeltaTrace", version="1.0")
+app = create()
 HERE = Path(__file__).parent
 QUESTIONS = [
     "净销售额为什么下降？",
@@ -22,16 +23,10 @@ QUESTIONS = [
     "耳机支付金额按渠道分析",
     "直播间耳机净销售额",
     "销售额怎么样？",
+    "哪个渠道净销售额增长最多？",
+    "哪个渠道净销售额下降最大？",
+    "11月净销售额比10月下降了多少？",
 ]
-
-
-class Ask(BaseModel):
-    question: str = Field(min_length=1, max_length=160)
-
-
-@app.post("/analyse")
-def ask(req: Ask):
-    return analyse(req.question)
 
 
 def render(bundle=None):
@@ -60,7 +55,26 @@ if __name__ == "__main__":
     parser.add_argument(
         "--data", help="Local directory containing orders.csv and refunds.csv"
     )
+    parser.add_argument(
+        "--deepseek",
+        action="store_true",
+        help="Explicit consent to send public questions to DeepSeek",
+    )
+    group.add_argument("--publish-tenant")
     opt = parser.parse_args()
+    if opt.publish_tenant:
+        if not opt.data or os.getenv("DELTA_MODE") != "private":
+            parser.error("publish requires private mode and --data")
+        app.state.store.publish(opt.publish_tenant, load(opt.data))
+        raise SystemExit(0)
+    if opt.deepseek and (
+        not opt.ask
+        or opt.model
+        or opt.data
+        or os.getenv("DELTA_MODE") == "private"
+        or not os.getenv("DEEPSEEK_API_KEY")
+    ):
+        parser.error("--deepseek requires a demo question and DEEPSEEK_API_KEY")
     if opt.data and not opt.ask:
         parser.error("--data requires --ask")
     if opt.model and not opt.ask:
@@ -71,7 +85,11 @@ if __name__ == "__main__":
                 analyse(
                     opt.ask,
                     data=load(opt.data) if opt.data else None,
-                    remote=configured_model if opt.model else None,
+                    remote=DeepSeek(os.environ["DEEPSEEK_API_KEY"])
+                    if opt.deepseek
+                    else configured_model
+                    if opt.model
+                    else None,
                 ),
                 ensure_ascii=False,
                 indent=2,

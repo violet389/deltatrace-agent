@@ -1,10 +1,11 @@
 """CLI-only import for normalized two-month extracts. No upload endpoint."""
 
 import csv
+import re
 from collections import Counter
 from pathlib import Path
 
-from ledger import CATEGORIES, CHANNELS, PERIODS, Ledger
+from ledger import CATEGORIES, CHANNELS, Ledger
 
 
 def rows(folder, name, columns):
@@ -39,7 +40,7 @@ def load(folder):
         oid, gross = number(oid), number(gross)
         if (
             oid in paid
-            or period not in PERIODS
+            or not re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])", period)
             or channel not in CHANNELS
             or category not in CATEGORIES
         ):
