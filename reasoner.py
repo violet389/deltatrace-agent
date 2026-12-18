@@ -34,6 +34,13 @@ def choices(*values):
 class DeepSeek:
     """One instance per analysis. No endpoint override, redirects, raw rows or hidden retries."""
 
+    endpoint = URL
+    model = MODEL
+
+    @property
+    def extra_body(self):
+        return {"thinking": {"type": "disabled"}}
+
     def __init__(self, key, *, transport=None, limit=4, budget=6400):
         self.key = key
         self.transport = transport
@@ -65,8 +72,8 @@ class DeepSeek:
         ):
             raise ValueError("budget or credential unavailable")
         body = {
-            "model": MODEL,
-            "thinking": {"type": "disabled"},
+            "model": self.model,
+            **self.extra_body,
             "max_tokens": 400,
             "temperature": 0,
             "messages": [
@@ -81,17 +88,28 @@ class DeepSeek:
         }
         stats["requests"] += 1
         self.budget -= reserve
-        with httpx.Client(
-            transport=self.transport,
-            trust_env=False,
-            timeout=min(remaining, 10),
-            follow_redirects=False,
-        ) as client:
-            r = client.post(
-                URL, headers={"Authorization": "Bearer " + self.key}, json=body
-            )
-        r.raise_for_status()
-        payload = r.json()
+        with (
+            httpx.Client(
+                transport=self.transport,
+                trust_env=False,
+                timeout=min(remaining, 10),
+                follow_redirects=False,
+            ) as client,
+            client.stream(
+                "POST",
+                self.endpoint,
+                headers={"Authorization": "Bearer " + self.key},
+                json=body,
+            ) as r,
+        ):
+            r.raise_for_status()
+            raw = bytearray()
+            for chunk in r.iter_bytes():
+                if len(raw) + len(chunk) > 65536 or time.monotonic() > self.deadline:
+                    self.stopped = True
+                    raise ValueError("response limit")
+                raw.extend(chunk)
+        payload = json.loads(raw)
         usage = payload["usage"]
         a, b = usage["prompt_tokens"], usage["completion_tokens"]
         if type(a) != int or type(b) != int or a < 0 or not 0 <= b <= 400:
@@ -109,6 +127,8 @@ class DeepSeek:
             t["function"]["name"]: t["function"]["parameters"]["properties"]
             for t in tools
         }
+        if not isinstance(f["arguments"], str):
+            raise TypeError("invalid tool encoding")
         args = json.loads(f["arguments"])
         spec = allowed[f["name"]]
         if (

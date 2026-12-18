@@ -10,6 +10,8 @@
 !reviewer.py
 !app.py
 !importer.py
+!warehouse.py
 !index.html
 !example/
 !example/*.csv
+!example/warehouse.json

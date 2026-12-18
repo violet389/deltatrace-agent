@@ -23,7 +23,7 @@ services:
       interval: 4s
       timeout: 3s
       retries: 15
-  api:
+  api: &replica
     build: .
     restart: unless-stopped
     environment:
@@ -36,8 +36,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    ports:
-      - "127.0.0.1:8717:8717"
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
@@ -49,5 +47,24 @@ services:
       interval: 8s
       timeout: 5s
       retries: 10
+  standby:
+    <<: *replica
+    depends_on:
+      api:
+        condition: service_healthy
+  gateway:
+    image: haproxy:3.2-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8717:8717"
+    depends_on:
+      standby:
+        condition: service_healthy
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
 volumes:
   pgdata:

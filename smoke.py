@@ -20,6 +20,8 @@ def check():
         q = {"question": "净销售额"}
         assert client.post("/analyse", json=q).status_code == 401
         for token, identity in users.items():
+            if identity["tenant"] == "exercise":
+                continue
             assert identity["tenant"] == "sample"
             headers = {"Authorization": "Bearer " + token}
             report = (

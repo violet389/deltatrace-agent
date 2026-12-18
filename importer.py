@@ -28,15 +28,24 @@ def number(text):
     return int(text)
 
 
+ORDER_COLUMNS = ["oid", "period", "channel", "category", "gross"]
+REFUND_COLUMNS = ["rid", "oid", "amount"]
+
+
 def load(folder):
+    return normalize(
+        rows(folder, "orders.csv", ORDER_COLUMNS),
+        rows(folder, "refunds.csv", REFUND_COLUMNS),
+    )
+
+
+def normalize(order_rows, refund_rows):
     orders = []
     refunds = []
     paid = {}
     seen = set()
     totals = Counter()
-    for oid, period, channel, category, gross in rows(
-        folder, "orders.csv", ["oid", "period", "channel", "category", "gross"]
-    ):
+    for oid, period, channel, category, gross in order_rows:
         oid, gross = number(oid), number(gross)
         if (
             oid in paid
@@ -47,7 +56,7 @@ def load(folder):
             raise ValueError("重复订单或不支持的月份、渠道、品类")
         paid[oid] = gross
         orders.append((oid, period, channel, category, gross))
-    for rid, oid, amount in rows(folder, "refunds.csv", ["rid", "oid", "amount"]):
+    for rid, oid, amount in refund_rows:
         rid, oid, amount = number(rid), number(oid), number(amount)
         if rid in seen or oid not in paid:
             raise ValueError("重复退款或缺少关联订单")

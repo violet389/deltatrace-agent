@@ -63,13 +63,16 @@ async function stream(q){
    if(!msg.startsWith('event: '))continue
    const [event,data]=msg.split('\n')
    const obj=JSON.parse(data.slice(6))
-   if(event==='event: error')throw new Error(obj.message)
+   if(event==='event: error'){
+    if(obj.status===409){memory={};$('hint').textContent='旧会话已失效，请重新输入完整问题'}
+    throw new Error(obj.message)
+   }
    if(event==='event: step')out.textContent=obj.name+' · '+obj.text
    if(event==='event: result')answer=obj
   }
  }
  if(!answer)throw new Error('连接中断，请清除会话后重试')
- if(answer.session){memory={session:answer.session,version:answer.version};$('hint').textContent='第 '+answer.version+' 轮 · 可追问“那只看耳机呢？”'}
+ if(answer.session){memory={session:answer.session,version:answer.version};$('hint').textContent='第 '+answer.version+' 轮'+(answer.revision?' · 数据版本 '+answer.revision.slice(0,8):'')+' · 可追问“那只看耳机呢？”'}
  return answer
 }
 async function run(q,preset=false){

@@ -289,6 +289,14 @@ def analyse(
                     + candidate
                 )
         return answer
+    strict = getattr(remote, "strict", False) is True
+    if strict and (policy != "model" or not team):
+        return {
+            "status": "blocked",
+            "summary": "双端口径不一致或规划不可用，请人工确认。",
+            "trace": [],
+            "model_stats": remote.stats,
+        }
     if scope_channel:
         if p.channel and p.channel != scope_channel:
             return {"status": "forbidden", "summary": "渠道超出授权范围", "trace": []}
@@ -365,13 +373,14 @@ def analyse(
                     else s["total"]["delta"],
                 ),
             )
-            if verdict == "abstain":
+            if verdict == "abstain" or (strict and verdict != "pass"):
                 return {
                     "status": "blocked",
-                    "summary": "模型复核请求人工检查。",
+                    "summary": "模型复核未通过，请人工检查。",
+                    "model_stats": remote.stats,
                     "trace": s["trace"],
                 }
-        s["review"] = "independent"
+        s["review"] = "dual" if strict else "independent"
     s["initial"] = p.filters()
     s["periods"] = list(p.periods)
     s["labels"] = labels

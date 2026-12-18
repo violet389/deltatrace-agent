@@ -60,13 +60,60 @@ if __name__ == "__main__":
         action="store_true",
         help="Explicit consent to send public questions to DeepSeek",
     )
+    parser.add_argument(
+        "--council",
+        action="store_true",
+        help="Two loopback model servers, synthetic CLI only",
+    )
     group.add_argument("--publish-tenant")
+    group.add_argument("--rollback-tenant")
+    parser.add_argument("--expected", help="guard the update with the current revision")
+    parser.add_argument("--warehouse", help="JSON contract for DELTA_SOURCE_URL")
     opt = parser.parse_args()
-    if opt.publish_tenant:
-        if not opt.data or os.getenv("DELTA_MODE") != "private":
-            parser.error("publish requires private mode and --data")
-        app.state.store.publish(opt.publish_tenant, load(opt.data))
+    council = None
+    if opt.council:
+        if (
+            not opt.ask
+            or opt.data
+            or opt.model
+            or opt.deepseek
+            or os.getenv("DELTA_MODE") == "private"
+        ):
+            parser.error("--council only supports synthetic questions")
+        from council import Council
+
+        try:
+            council = Council.configured()
+        except (KeyError, ValueError):
+            parser.error("configure distinct local planner and critic endpoints")
+    if opt.publish_tenant or opt.rollback_tenant:
+        if os.getenv("DELTA_MODE") != "private" or opt.deepseek or opt.model:
+            parser.error("requires private mode without models")
+        from storage import Conflict
+        from warehouse import load_contract
+
+        try:
+            if opt.rollback_tenant:
+                if opt.data or opt.warehouse or not opt.expected:
+                    parser.error("rollback requires --expected and no data")
+                rev = app.state.store.rollback(opt.rollback_tenant, opt.expected)
+            else:
+                if bool(opt.warehouse) == bool(opt.data):
+                    parser.error("publish requires --data or --warehouse")
+                ledger = (
+                    load_contract(opt.warehouse) if opt.warehouse else load(opt.data)
+                )
+                if len(ledger.periods) < 2:
+                    parser.error("need two periods")
+                rev = app.state.store.publish(opt.publish_tenant, ledger, opt.expected)
+        except Conflict:
+            parser.error("version conflict or missing previous snapshot")
+        except Exception:  # noqa: BLE001 - avoid logging source details or credentials
+            parser.error("snapshot not published; check source, contract and storage")
+        print("revision", rev)
         raise SystemExit(0)
+    if opt.warehouse or opt.expected:
+        parser.error("snapshot options require publication or rollback")
     if opt.deepseek and (
         not opt.ask
         or opt.model
@@ -77,8 +124,8 @@ if __name__ == "__main__":
         parser.error("--deepseek requires a demo question and DEEPSEEK_API_KEY")
     if opt.data and not opt.ask:
         parser.error("--data requires --ask")
-    if opt.model and not opt.ask:
-        parser.error("--model requires --ask")
+    if opt.model and (not opt.ask or opt.data or os.getenv("DELTA_MODE") == "private"):
+        parser.error("--model only supports demo questions")
     if opt.ask:
         print(
             json.dumps(
@@ -89,7 +136,7 @@ if __name__ == "__main__":
                     if opt.deepseek
                     else configured_model
                     if opt.model
-                    else None,
+                    else council,
                 ),
                 ensure_ascii=False,
                 indent=2,

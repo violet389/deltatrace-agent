@@ -6,6 +6,8 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: dt_drill
     services:
       postgres:
         image: postgres:16-alpine
@@ -37,10 +39,11 @@ jobs:
           python ablation.py
           python bench.py
           git diff --exit-code -- results.json ablation.json
-      - run: |
-          python bootstrap.py
+      - name: Exercise private HTTP, API failover and database recovery
+        run: |
+          python bootstrap.py --drill
           docker compose up -d --build --wait --wait-timeout 120
           docker compose exec -T api python app.py --publish-tenant sample --data example
-          python smoke.py
+          python exercise.py
       - if: always()
         run: docker compose down || true

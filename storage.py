@@ -2,8 +2,11 @@
 
 import hashlib
 import json
+import re
+import secrets
 import threading
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 from sqlalchemy import create_engine, text
@@ -48,10 +51,15 @@ class Store:
                 "CREATE TABLE IF NOT EXISTS dt_events(rid TEXT PRIMARY KEY, actor TEXT, created BIGINT, status TEXT, elapsed INTEGER, tokens INTEGER, calls INTEGER, policy TEXT)",
                 "CREATE INDEX IF NOT EXISTS dt_time ON dt_events(created)",
                 "CREATE TABLE IF NOT EXISTS dt_sources(tenant TEXT PRIMARY KEY, snapshot TEXT NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS dt_versions(tenant TEXT PRIMARY KEY, revision TEXT NOT NULL, previous TEXT, changed BIGINT NOT NULL)",
             ):
                 c.execute(text(stmt))
+            c.execute(
+                text("""INSERT INTO dt_versions(tenant,revision,changed)
+              SELECT tenant,'legacy',0 FROM dt_sources WHERE TRUE ON CONFLICT(tenant) DO NOTHING""")
+            )
 
-    def publish(self, tenant, data):
+    def publish(self, tenant, data, expected=None):
         if (
             data.public
             or not data.orders
@@ -59,19 +67,71 @@ class Store:
             or len(data.refunds) > 20000
         ):
             raise ValueError("expected a validated local extract")
+        return self._switch(
+            tenant, json.dumps(vars(data), ensure_ascii=False), expected
+        )
+
+    def rollback(self, tenant, expected):
+        if not expected:
+            raise ValueError("current revision required")
+        return self._switch(tenant, None, expected)
+
+    def _switch(self, tenant, candidate, expected):
+        """Keep one previous snapshot. Even a rollback issues a fresh session fence."""
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", tenant):
+            raise ValueError("invalid tenant")
+        params = {"t": tenant, "now": int(time.time())}
         with self.db.begin() as c:
             c.execute(
-                text("""INSERT INTO dt_sources(tenant,snapshot) VALUES(:t,:s)
-               ON CONFLICT(tenant) DO UPDATE SET snapshot=excluded.snapshot"""),
-                {"t": tenant, "s": json.dumps(vars(data), ensure_ascii=False)},
+                text(
+                    "INSERT INTO dt_versions(tenant,revision,changed) VALUES(:t,'legacy',:now) ON CONFLICT(tenant) DO NOTHING"
+                ),
+                params,
             )
+            lock = " FOR UPDATE" if c.dialect.name == "postgresql" else ""
+            current, previous = c.execute(
+                text(
+                    "SELECT revision,previous FROM dt_versions WHERE tenant=:t" + lock
+                ),
+                params,
+            ).one()
+            if expected is not None and expected != current:
+                raise Conflict("snapshot changed")
+            old = c.execute(
+                text("SELECT snapshot FROM dt_sources WHERE tenant=:t"), params
+            ).scalar()
+            if candidate is None:
+                if previous is None:
+                    raise Conflict("no rollback snapshot")
+                candidate = previous
+            if candidate == old and current != "legacy":
+                return current
+            revision = secrets.token_hex(16)
+            params.update(old=old, rev=revision, s=candidate)
+            c.execute(
+                text(
+                    "UPDATE dt_versions SET previous=:old,revision=:rev,changed=:now WHERE tenant=:t"
+                ),
+                params,
+            )
+            c.execute(
+                text("""INSERT INTO dt_sources(tenant,snapshot) VALUES(:t,:s)
+                ON CONFLICT(tenant) DO UPDATE SET snapshot=excluded.snapshot"""),
+                params,
+            )
+            return revision
+
+    def snapshot(self, tenant):
+        with self.db.connect() as c:
+            row = c.execute(
+                text("""SELECT snapshot,COALESCE(revision,'legacy') FROM dt_sources
+                LEFT JOIN dt_versions USING(tenant) WHERE tenant=:t"""),
+                {"t": tenant},
+            ).first()
+        return (Ledger(**json.loads(row[0])), row[1]) if row else (None, None)
 
     def source(self, tenant):
-        with self.db.connect() as c:
-            v = c.execute(
-                text("SELECT snapshot FROM dt_sources WHERE tenant=:t"), {"t": tenant}
-            ).scalar()
-        return Ledger(**json.loads(v)) if v else None
+        return self.snapshot(tenant)[0]
 
     def get(self, owner, sid):
         with self.db.connect() as c:
@@ -83,7 +143,7 @@ class Store:
             ).first()
         return (row[0], json.loads(row[1])) if row else (0, None)
 
-    def save(self, owner, sid, version, state):
+    def save(self, owner, sid, version, state, *, audit=None, tenant=None):
         now = int(time.time())
         values = {
             "o": owner,
@@ -114,6 +174,16 @@ class Store:
                     )
                     if result.rowcount != 1:
                         raise Conflict()
+                if tenant is not None:
+                    lock = " FOR SHARE" if c.dialect.name == "postgresql" else ""
+                    active = c.execute(
+                        text("SELECT revision FROM dt_versions WHERE tenant=:t" + lock),
+                        {"t": tenant},
+                    ).scalar()
+                    if (active or "legacy") != state.get("revision"):
+                        raise Conflict("snapshot changed")
+                if audit:
+                    self.audit(*audit, connection=c)
         except IntegrityError as e:
             raise Conflict() from e
         return version + 1
@@ -125,9 +195,9 @@ class Store:
                 {"o": owner, "s": sid},
             )
 
-    def audit(self, rid, actor, status, elapsed, policy, usage):
+    def audit(self, rid, actor, status, elapsed, policy, usage, *, connection=None):
         now = int(time.time())
-        with self.db.begin() as c:
+        with self.db.begin() if connection is None else nullcontext(connection) as c:
             c.execute(
                 text("INSERT INTO dt_events VALUES(:id,:a,:t,:st,:e,:n,:q,:p)"),
                 {

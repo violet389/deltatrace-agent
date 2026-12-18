@@ -11,7 +11,8 @@ from threading import BoundedSemaphore
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from redis import Redis
 from redis.exceptions import RedisError
@@ -81,11 +82,31 @@ def create(store=None, accounts=None, limits=None, private=None):
     api = FastAPI(
         lifespan=lifespan,
         title="DeltaTrace",
-        version="2.0",
+        version="2.1",
+        openapi_url=None if private else "/openapi.json",
         docs_url=None if private else "/docs",
         redoc_url=None,
     )
     api.state.store = store
+
+    @api.exception_handler(RequestValidationError)
+    async def invalid_request(_, exc):
+        return JSONResponse(
+            {"detail": "请求格式错误，请检查问题、会话和版本"}, status_code=422
+        )
+
+    @api.exception_handler(SQLAlchemyError)
+    async def unavailable(_, exc):
+        return JSONResponse({"detail": "存储暂不可用"}, status_code=503)
+
+    @api.middleware("http")
+    async def no_cache(request, call_next):
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Frame-Options"] = "DENY"
+        return response
 
     def identify(authorization: str | None = Header(default=None)):
         if not private:
@@ -141,6 +162,18 @@ def create(store=None, accounts=None, limits=None, private=None):
         status = "error"
         report = {}
         remote = None
+        committed = False
+
+        def audit_args():
+            return (
+                rid,
+                owner,
+                status,
+                int((time.perf_counter() - start) * 1000),
+                report.get("policy", "none"),
+                remote.stats if remote else {},
+            )
+
         try:
             if req.model:
                 if (
@@ -154,7 +187,11 @@ def create(store=None, accounts=None, limits=None, private=None):
             version, prior = store.get(owner, sid)
             if req.version != version or (req.session is not None and not version):
                 raise Conflict()
-            data = store.source(user.tenant) if private else sample()
+            data, revision = (
+                store.snapshot(user.tenant) if private else (sample(), "demo")
+            )
+            if private and version and prior.get("revision") != revision:
+                raise Conflict()
             if data is None:
                 raise HTTPException(503, "该租户尚未发布数据")
             if user.channel:
@@ -173,7 +210,18 @@ def create(store=None, accounts=None, limits=None, private=None):
             if status == "forbidden":
                 raise HTTPException(403, "渠道超出授权范围")
             if status == "ok":
-                version = store.save(owner, sid, version, report.pop("memory"))
+                memory = report.pop("memory")
+                if private:
+                    memory["revision"] = report["revision"] = revision
+                version = store.save(
+                    owner,
+                    sid,
+                    version,
+                    memory,
+                    audit=audit_args(),
+                    tenant=user.tenant if private else None,
+                )
+                committed = True
             if user.role == "viewer":
                 for key in (
                     "catalog",
@@ -190,19 +238,18 @@ def create(store=None, accounts=None, limits=None, private=None):
             return report
         except Conflict as exc:
             status = "conflict"
-            raise HTTPException(409, "会话过期或已更新，请重开会话") from exc
+            raise HTTPException(409, "会话或数据版本已变更，请重新提问") from exc
+        except SQLAlchemyError as exc:
+            raise HTTPException(503, "存储暂不可用") from exc
         except HTTPException as e:
             status = str(e.status_code)
             raise
         finally:
-            store.audit(
-                rid,
-                owner,
-                status,
-                int((time.perf_counter() - start) * 1000),
-                report.get("policy", "none"),
-                remote.stats if remote else {},
-            )
+            if not committed and status != "ok":
+                try:
+                    store.audit(*audit_args())
+                except SQLAlchemyError as exc:
+                    raise HTTPException(503, "存储暂不可用") from exc
 
     def enter():
         if not capacity.acquire(blocking=False):

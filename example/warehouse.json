@@ -1,0 +1,13 @@
+{
+  "namespace": "main",
+  "orders": {
+    "name": "sales",
+    "columns": {"oid": "sale_id", "period": "month_id", "channel": "shop", "category": "line", "gross": "cents"}
+  },
+  "refunds": {
+    "name": "returns",
+    "columns": {"rid": "return_id", "oid": "sale_id", "amount": "credit"}
+  },
+  "channels": {"live": "直播间", "market": "平台店"},
+  "categories": {"audio": "耳机", "keys": "键盘"}
+}
