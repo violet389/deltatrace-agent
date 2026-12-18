@@ -11,7 +11,10 @@
 !app.py
 !importer.py
 !warehouse.py
+!acceptance.py
+!council.py
 !index.html
 !example/
 !example/*.csv
 !example/warehouse.json
+!example/controls.json

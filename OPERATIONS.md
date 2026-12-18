@@ -8,7 +8,7 @@
 python -m pip install -r requirements.txt
 python bootstrap.py
 docker compose up -d --build --wait --wait-timeout 120
-docker compose exec -T api python app.py --publish-tenant sample --data example
+docker compose exec -T api python app.py --publish-tenant sample --data example --checks example/controls.json
 python smoke.py
 ```
 
@@ -18,6 +18,27 @@ bootstrap.py 在当前目录创建只供本机试验的 .env，已有文件会�
 - viewer 无 SQL 和字段信息，示例中的 limited 还被限定为直播间。导入后实际样例净差额全租户为 −25 元，受限用户为 −30 元。
 - admin 另有全服务汇总指标权限。样例没有配置管理员。
 - 禁用或轮换单个凭据应替换 DELTA_USERS，重建 api 容器。会话按租户、用户、权限和渠道隔离。删除旧令牌不抹去统计数据。生产环境需接入组织身份系统和密钥托管，避免多人共享静态令牌。
+
+## 发布流程与版本冲突
+
+升级 2.0 时先在隔离副本备份并验证数据，停止旧版写入和 API 进程，再切换所有容器。新版本启动时创建 dt_versions，旧数据标记 legacy，旧会话需重新提问。不要混用两版写入器。私有发布 CLI 新增必填参数 --checks。
+
+1. 使用财务导出或经过人工核实的独立查询填写 [对账文件](example/controls.json)，放在忽略提交的 local 目录。tenant 和最近两期必须一致，金额为分，订单量为单。至少提供未筛选的四个指标，按需添加渠道和品类。不要从待验收报告反推答案。对账文件的生成和审批由业务方负责，系统无法判断其独立性。
+2. 按示例发布。每个控制问题都需通过实际分析、独立复核和范围核对才会切换快照。记录返回的 revision，后续发布建议加 --expected 当前版本号。并发发布若使用同一预期版本，只有首个变更会成功。重复发布内容一致时复用版本。
+3. 回滚命令为 `docker compose exec -T api python app.py --rollback-tenant sample --expected 当前版本号`。仅保存上一个版本，恢复后分配新版本号。两份数据均需按企业的保留规则管理。回滚不能替代独立备份。
+4. 私有会话绑定 revision。版本冲突、会话过期或重复跟进都返回 409，流式接口返回对应 error 事件。使用完整问题新建会话，禁止自动跨版本续问。
+
+### 从业务数据库提取
+
+按 [映射文件](example/warehouse.json) 描述源库命名空间、表、列和业务值。SQLite 使用 main，PostgreSQL 按实际 schema 填写。按租户提供仅允许 SELECT 的视图和专用身份，视图必须预先隔离租户。仅投影列出的字段。源表需要整数 ID、整数分和 YYYY-MM 月份。渠道和品类可从业务编码映射到已定义标签，未知值、缺列、重复映射列和超限输入均会拒绝。
+
+仅在一次性导入任务注入 DELTA_SOURCE_URL，使用 sqlite:///绝对文件路径 或 postgresql+psycopg 连接串。远程 PostgreSQL 强制 verify-full，需预先挂载受信根证书。不要将凭据放在命令行或仓库中。SQLite 使用只读文件和显式事务，PostgreSQL 使用 REPEATABLE READ 只读事务。运维环境需另有目标 DELTA_DB 和私有身份配置。
+
+```bash
+python app.py --publish-tenant sample --warehouse example/warehouse.json --checks example/controls.json
+```
+
+这条命令需要提前准备映射所指的表。直接验证表结构与 CSV 等价性可运行 `python -m pytest -q test_release.py`。每表最多两万行，数据库提取字段的 UTF-8 内容总计不超过 5 MB。线上分析读取快照，用户问题不会传给业务库。
 
 ## 数据导入与生命周期
 
@@ -30,6 +51,20 @@ bootstrap.py 在当前目录创建只供本机试验的 .env，已有文件会�
 - Redis 按身份执行分钟限流，每分钟 60 次，键 120 秒后到期。Redis 不可用时拒绝分析。进程内无 Redis 时仅限单实例。每个工作进程最多同时处理 6 个分析请求，超出返回 503。
 - PostgreSQL 使用单独的非超级用户和有限连接池。数据卷首次初始化会执行 init_db.sql。已有卷不会重复初始化，轮换数据库凭据需同步更新数据库角色密码。
 - 私有模式鉴权发生在应用层，没有数据库行级策略。Redis 仅用于专用 Compose 内部网络，未启用认证和传输加密。跨主机环境应启用独立网络、ACL 和 TLS。演示环境默认单实例，不具备多区域容灾能力。
+
+## 双端模型测试
+
+默认走本地规则。可选的双端模式仅允许在合成样例 CLI 中运行。先在同一台机器上准备两个可信的本地模型服务，分别监听 127.0.0.1 的不同非特权端口。需兼容 /v1/chat/completions、函数调用和 usage 计量。分别设置 DT_PLANNER_PORT、DT_PLANNER_MODEL、DT_CRITIC_PORT 和 DT_CRITIC_MODEL。只有在确认两端均为本机推理且不转发数据后，才运行 `python app.py --ask "净销售额为什么下降" --council`。该命令不能与 --data、--model 或 --deepseek 组合，私有部署禁用。
+
+规划端最多 3 次请求，可查指标卡、修正一次规划或选择下钻维度。审查端最多 2 次，先独立判断指标与方向，后核对两期数字。两端各自有请求与 token 预算，每次最多生成 400 token。意见冲突、关键调用失败或审查端弃权都会中止；下钻选择失败时比较所有允许的维度。此处验证的是协议和拒答行为，实际模型准确率、成本和延迟尚待实测。无需模型即可运行 `python -m pytest -q test_council.py test_planning.py`。
+
+## 容器演练和故障边界
+
+HAProxy 在本机 8717 端口监听，根据 /ready 选择 api 或 standby，不自动重放 POST。两实例共用 PostgreSQL、Redis 与身份配置。就绪探针通过后再放量。更换凭据时同时更新两实例，避免切换后旧凭据重新生效。Redis 或 PostgreSQL 不可用时两实例都应停止接单。代理、宿主机、数据库与缓存仍是单点，节点故障时正在执行的请求可能中断。
+
+[演练脚本](exercise.py)仅在专用 GitHub Actions 临时栈运行，使用合成订单，所有步骤都必须成功。六个并发客户端轮换十二个身份，检查 360 次请求的业务结果。停止主实例，等待网关恢复，验证会话、旧版本拒绝、渠道与品类筛选。对静止数据库执行 pg_dump，pg_restore 到同一数据库实例内的新库，按主键排序比较四张表的行数及内容校验和，再用应用身份重算净销售额。校验和仅用于检查拷贝一致性。最后重启主实例。耗时在每次成功运行的 Summary 中，计时包含命令调度。未覆盖整机丢失、持续写入下的恢复或跨机房切换。
+
+上线前应独立部署带 TLS 的入口和组织身份认证，配置异机加密备份、保留期限、恢复目标与告警。根据实际数据规模和业务高峰进行持续负载测试。不要将 exercise.py 用于真实部署。
 
 ## 运行与验收
 

@@ -54,6 +54,7 @@ def test_conversation(store):
         second = c.post("/analyse", json=follow).json()
         assert second["initial"] == {"category": "耳机"} and second["metric"] == "net"
         assert second["version"] == 2 and second["periods"] == first["periods"]
+        assert second["total"]["delta"] == -425200
         assert c.post("/analyse", json=follow).status_code == 409
         assert c.delete("/sessions/" + first["session"]).status_code == 200
         assert c.post("/analyse", json={**follow, "version": 2}).status_code == 409

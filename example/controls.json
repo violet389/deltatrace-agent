@@ -1,0 +1,11 @@
+{
+  "tenant": "sample",
+  "periods": ["2026-10", "2026-11"],
+  "controls": [
+    {"question":"订单量", "metric":"orders", "filters":{}, "before":2, "after":2},
+    {"question":"支付金额", "metric":"gross", "filters":{}, "before":27000, "after":27500},
+    {"question":"退款金额", "metric":"refund", "filters":{}, "before":0, "after":3000},
+    {"question":"净销售额", "metric":"net", "filters":{}, "before":27000, "after":24500},
+    {"question":"直播间净销售额", "metric":"net", "filters":{"channel":"直播间"}, "before":12000, "after":9000}
+  ]
+}

@@ -80,6 +80,22 @@ def retail():
                     "passed": expected == actual,
                 }
             )
+            for region, values in source["regional"].items():
+                follow = f"那只看{region}呢"
+                branch = analyse(follow, data, previous=r["memory"])
+                actual = [branch["total"][k] for k in ("before", "after")]
+                expected = [values[ref][f"2011-{k:02d}"] for k in (m - 1, m)]
+                cases.append(
+                    {
+                        "question": q + " → " + follow,
+                        "expected": expected,
+                        "actual": actual,
+                        "passed": expected == actual
+                        and branch["periods"] == r["periods"]
+                        and branch["initial"] == {"channel": region}
+                        and branch["metric"] == r["metric"],
+                    }
+                )
     return {
         "source": "D. Chen, Online Retail, UCI, 2015, CC BY 4.0, https://doi.org/10.24432/C5BW33",
         "rows": source["lines"],

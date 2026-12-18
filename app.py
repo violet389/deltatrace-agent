@@ -69,6 +69,7 @@ if __name__ == "__main__":
     group.add_argument("--rollback-tenant")
     parser.add_argument("--expected", help="guard the update with the current revision")
     parser.add_argument("--warehouse", help="JSON contract for DELTA_SOURCE_URL")
+    parser.add_argument("--checks", help="independent control totals for publication")
     opt = parser.parse_args()
     council = None
     if opt.council:
@@ -89,12 +90,13 @@ if __name__ == "__main__":
     if opt.publish_tenant or opt.rollback_tenant:
         if os.getenv("DELTA_MODE") != "private" or opt.deepseek or opt.model:
             parser.error("requires private mode without models")
+        from acceptance import Mismatch, reconcile
         from storage import Conflict
         from warehouse import load_contract
 
         try:
             if opt.rollback_tenant:
-                if opt.data or opt.warehouse or not opt.expected:
+                if opt.data or opt.warehouse or opt.checks or not opt.expected:
                     parser.error("rollback requires --expected and no data")
                 rev = app.state.store.rollback(opt.rollback_tenant, opt.expected)
             else:
@@ -105,14 +107,20 @@ if __name__ == "__main__":
                 )
                 if len(ledger.periods) < 2:
                     parser.error("need two periods")
+                if not opt.checks:
+                    parser.error("publication requires --checks")
+                n = reconcile(opt.publish_tenant, ledger, opt.checks)
+                print("matched controls", n)
                 rev = app.state.store.publish(opt.publish_tenant, ledger, opt.expected)
+        except Mismatch as exc:
+            parser.error(str(exc))
         except Conflict:
             parser.error("version conflict or missing previous snapshot")
         except Exception:  # noqa: BLE001 - avoid logging source details or credentials
             parser.error("snapshot not published; check source, contract and storage")
         print("revision", rev)
         raise SystemExit(0)
-    if opt.warehouse or opt.expected:
+    if opt.warehouse or opt.expected or opt.checks:
         parser.error("snapshot options require publication or rollback")
     if opt.deepseek and (
         not opt.ask

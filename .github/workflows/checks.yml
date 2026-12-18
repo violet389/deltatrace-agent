@@ -43,7 +43,7 @@ jobs:
         run: |
           python bootstrap.py --drill
           docker compose up -d --build --wait --wait-timeout 120
-          docker compose exec -T api python app.py --publish-tenant sample --data example
+          docker compose exec -T api python app.py --publish-tenant sample --data example --checks example/controls.json
           python exercise.py
       - if: always()
         run: docker compose down || true

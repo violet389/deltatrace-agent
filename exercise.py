@@ -97,10 +97,23 @@ def failover(client, headers):
     wait_ready(client)
     q = {"question": "那只看耳机呢", "version": 1, "session": first["session"]}
     second = client.post("/analyse", json=q, headers=headers).raise_for_status().json()
-    assert second["version"] == 2 and second["total"]["delta"] == -435000
+    # A drill-down selected by the agent is not an explicit user filter.
+    assert second["version"] == 2 and second["initial"] == {"category": "耳机"}
+    assert second["total"]["delta"] == -425200
     assert second["revision"] == first["revision"]
     elapsed = time.perf_counter() - begin
     assert client.post("/analyse", json=q, headers=headers).status_code == 409
+    third = (
+        client.post(
+            "/analyse",
+            json={**q, "version": 2, "question": "那只看直播间呢"},
+            headers=headers,
+        )
+        .raise_for_status()
+        .json()
+    )
+    assert third["initial"] == {"channel": "直播间", "category": "耳机"}
+    assert third["version"] == 3 and third["total"]["delta"] == -435000
     return round(elapsed, 2)
 
 

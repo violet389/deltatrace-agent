@@ -23,6 +23,10 @@ def extract(path=Path("local/retail.zip")):
     invoices = {}
     reference = defaultdict(int)
     counts = defaultdict(int)
+    regional = {
+        r: {"gross": defaultdict(int), "counts": defaultdict(int)}
+        for r in ("英国", "海外")
+    }
     num = 0
     for invoice, sku, _, qty, date, price, _, country in book.active.iter_rows(
         min_row=2, values_only=True
@@ -46,9 +50,11 @@ def extract(path=Path("local/retail.zip")):
         if key not in invoices:
             invoices[key] = [set(), 0]
             counts[period] += 1
+            regional[region]["counts"][period] += 1
         invoices[key][0].add(str(sku))
         invoices[key][1] += pence
         reference[period] += pence
+        regional[region]["gross"][period] += pence
     orders = [
         (i, period, region, "多品订单" if len(products) > 1 else "单品订单", gross)
         for i, ((period, _, region), (products, gross)) in enumerate(
@@ -56,7 +62,13 @@ def extract(path=Path("local/retail.zip")):
         )
     ]
     book.close()
-    result = {"lines": num, "orders": orders, "gross": reference, "counts": counts}
+    result = {
+        "lines": num,
+        "orders": orders,
+        "gross": reference,
+        "counts": counts,
+        "regional": regional,
+    }
     Path("local/retail.json").write_text(
         json.dumps(result, ensure_ascii=False), encoding="utf8"
     )
