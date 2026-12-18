@@ -4,7 +4,7 @@ import re
 from collections import Counter
 from math import log
 
-from ledger import METRICS
+from ledger import METRICS, compile_query
 
 # Only reviewed, parameterized patterns enter the planner context.
 CARDS = {
@@ -64,6 +64,16 @@ def retrieve(q, available, preferred=None):
             "definition": CARDS[k][1],
             "columns": CARDS[k][2],
             "example": CARDS[k][3],
+            "template": compile_query(
+                k,
+                "channel"
+                if "渠道" in CARDS[k][3]
+                else "category"
+                if "品类" in CARDS[k][3]
+                else None,
+                {},
+                True,
+            )[0],
         }
         for k in order[:2]
     ]

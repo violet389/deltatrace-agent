@@ -1,5 +1,6 @@
 """An inspect → query → reconcile → replan → drill loop. No free-form SQL tool."""
 
+import sqlite3
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -71,7 +72,28 @@ def build(db, brain=None):
         }
 
     def query(s):
-        r = observe(db, s["metric"], filters=s["filters"], rolled=s["rolled"])
+        try:
+            r = observe(db, s["metric"], filters=s["filters"], rolled=s["rolled"])
+        except sqlite3.OperationalError as error:
+            if (
+                getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_INTERRUPT
+                or s["rolled"]
+            ):
+                return {
+                    "status": "blocked",
+                    "trace": event(
+                        s, "执行保护", "查询超出预算或预聚合执行失败，停止分析。"
+                    ),
+                }
+            # Retry the trusted, pre-aggregated template only. Never send engine errors to an LLM.
+            link(db, s["metric"])
+            return {
+                "status": "retry",
+                "rolled": True,
+                "trace": event(
+                    s, "修正规划", "直接查询执行失败，核验字段并改用预聚合模板。"
+                ),
+            }
         found = r["periods"] == list(db.periods)
         return {
             "total": r["rows"][0] if found else {},
@@ -216,7 +238,7 @@ def build(db, brain=None):
     g.add_edge(START, "inspect")
     g.add_edge("inspect", "query")
     g.add_conditional_edges(
-        "query", lambda s: "check" if s["status"] == "check" else END
+        "query", lambda s: {"check": "check", "retry": "query"}.get(s["status"], END)
     )
     g.add_conditional_edges("check", route)
     g.add_conditional_edges("explore", route)

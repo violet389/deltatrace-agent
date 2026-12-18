@@ -21,7 +21,7 @@ def mock(actions, **kw):
             and spec["max_tokens"] <= 400
             and spec["thinking"]["type"] == "disabled"
         )
-        assert "SELECT " not in str(spec) and "Bearer" not in str(spec)
+        assert "Bearer" not in str(spec) and "2026-10" not in str(spec.get("tools"))
         calls.append(spec)
         n, args = actions[len(calls) - 1]
         if n == "timeout":
@@ -160,3 +160,32 @@ def test_model_clarification_requires_confirmation():
     reply = analyse("哪个销售来源的新单涨得猛？", remote=brain)
     assert reply["status"] == "clarify" and "evidence" not in reply
     assert len(calls) == 1 and analyse(reply["proposal"])["status"] == "ok"
+
+
+def test_fixed_sql_templates_execute():
+    from ledger import METRICS, database, sample
+    from semantic import retrieve
+
+    with database(sample()) as db:
+        for metric in METRICS:
+            recipe = retrieve("分析", METRICS, metric)[0]
+            assert recipe["metric"] == metric
+            assert db.execute(recipe["template"], db.periods).fetchall()
+
+
+def test_sql_fault_recovery(monkeypatch):
+    import sqlite3
+
+    import agent
+
+    original = agent.observe
+
+    def error_on_direct(*args, **kwargs):
+        if not kwargs.get("rolled", True):
+            raise sqlite3.OperationalError("instrumented direct failure")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(agent, "observe", error_on_direct)
+    result = analyse("订单量")
+    assert result["status"] == "ok"
+    assert any(t["name"] == "修正规划" for t in result["trace"])

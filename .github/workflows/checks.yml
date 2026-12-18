@@ -1,0 +1,46 @@
+name: DeltaTrace checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: local_ci_ephemeral
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 8
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+        env:
+          DELTA_TEST_DB: postgresql+psycopg://postgres:local_ci_ephemeral@127.0.0.1/postgres
+          DELTA_TEST_REDIS: redis://127.0.0.1:6379/0
+      - run: |
+          python evaluate.py
+          python ablation.py
+          python bench.py
+          git diff --exit-code -- results.json ablation.json
+      - run: |
+          python bootstrap.py
+          docker compose up -d --build --wait --wait-timeout 120
+          docker compose exec -T api python app.py --publish-tenant sample --data example
+          python smoke.py
+      - if: always()
+        run: docker compose down || true
