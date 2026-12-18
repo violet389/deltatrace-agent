@@ -1,0 +1,596 @@
+{
+  "protocol": "Synthetic two-month net sales totals in cents, exact match for BOTH months. Fixed question, local rule policy. No model, no implied real-world accuracy.",
+  "n": 30,
+  "direct_ok": 20,
+  "agent_ok": 30,
+  "reversed": 2,
+  "demo": {
+    "oracle": [
+      6450100,
+      5779200
+    ],
+    "naive": [
+      6450100,
+      6774700
+    ],
+    "agent": [
+      6450100,
+      5779200
+    ],
+    "direct_ok": false,
+    "agent_ok": true,
+    "reversed": true
+  },
+  "cases": [
+    {
+      "group": "none",
+      "seed": 100,
+      "oracle": [
+        5852900,
+        6121900
+      ],
+      "naive": [
+        5852900,
+        6121900
+      ],
+      "agent": [
+        5852900,
+        6121900
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "none",
+      "seed": 101,
+      "oracle": [
+        6174700,
+        6185200
+      ],
+      "naive": [
+        6174700,
+        6185200
+      ],
+      "agent": [
+        6174700,
+        6185200
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "none",
+      "seed": 102,
+      "oracle": [
+        6335400,
+        5978600
+      ],
+      "naive": [
+        6335400,
+        5978600
+      ],
+      "agent": [
+        6335400,
+        5978600
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "none",
+      "seed": 103,
+      "oracle": [
+        5667300,
+        5608000
+      ],
+      "naive": [
+        5667300,
+        5608000
+      ],
+      "agent": [
+        5667300,
+        5608000
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "none",
+      "seed": 104,
+      "oracle": [
+        5640600,
+        6241900
+      ],
+      "naive": [
+        5640600,
+        6241900
+      ],
+      "agent": [
+        5640600,
+        6241900
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "none",
+      "seed": 105,
+      "oracle": [
+        6081600,
+        6221400
+      ],
+      "naive": [
+        6081600,
+        6221400
+      ],
+      "agent": [
+        6081600,
+        6221400
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "none",
+      "seed": 106,
+      "oracle": [
+        6093100,
+        5715700
+      ],
+      "naive": [
+        6093100,
+        5715700
+      ],
+      "agent": [
+        6093100,
+        5715700
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "none",
+      "seed": 107,
+      "oracle": [
+        5908400,
+        5674900
+      ],
+      "naive": [
+        5908400,
+        5674900
+      ],
+      "agent": [
+        5908400,
+        5674900
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "none",
+      "seed": 108,
+      "oracle": [
+        5669700,
+        6360000
+      ],
+      "naive": [
+        5669700,
+        6360000
+      ],
+      "agent": [
+        5669700,
+        6360000
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "none",
+      "seed": 109,
+      "oracle": [
+        5975400,
+        5900000
+      ],
+      "naive": [
+        5975400,
+        5900000
+      ],
+      "agent": [
+        5975400,
+        5900000
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "single",
+      "seed": 100,
+      "oracle": [
+        5298400,
+        5978400
+      ],
+      "naive": [
+        5298400,
+        5978400
+      ],
+      "agent": [
+        5298400,
+        5978400
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "single",
+      "seed": 101,
+      "oracle": [
+        5845300,
+        5878100
+      ],
+      "naive": [
+        5845300,
+        5878100
+      ],
+      "agent": [
+        5845300,
+        5878100
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "single",
+      "seed": 102,
+      "oracle": [
+        6168200,
+        5820500
+      ],
+      "naive": [
+        6168200,
+        5820500
+      ],
+      "agent": [
+        6168200,
+        5820500
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "single",
+      "seed": 103,
+      "oracle": [
+        5791600,
+        5412100
+      ],
+      "naive": [
+        5791600,
+        5412100
+      ],
+      "agent": [
+        5791600,
+        5412100
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "single",
+      "seed": 104,
+      "oracle": [
+        5493900,
+        5751700
+      ],
+      "naive": [
+        5493900,
+        5751700
+      ],
+      "agent": [
+        5493900,
+        5751700
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "single",
+      "seed": 105,
+      "oracle": [
+        5488800,
+        5832500
+      ],
+      "naive": [
+        5488800,
+        5832500
+      ],
+      "agent": [
+        5488800,
+        5832500
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "single",
+      "seed": 106,
+      "oracle": [
+        6158100,
+        5576000
+      ],
+      "naive": [
+        6158100,
+        5576000
+      ],
+      "agent": [
+        6158100,
+        5576000
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "single",
+      "seed": 107,
+      "oracle": [
+        5685800,
+        6344400
+      ],
+      "naive": [
+        5685800,
+        6344400
+      ],
+      "agent": [
+        5685800,
+        6344400
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "single",
+      "seed": 108,
+      "oracle": [
+        5476600,
+        5949800
+      ],
+      "naive": [
+        5476600,
+        5949800
+      ],
+      "agent": [
+        5476600,
+        5949800
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "single",
+      "seed": 109,
+      "oracle": [
+        5343700,
+        5981300
+      ],
+      "naive": [
+        5343700,
+        5981300
+      ],
+      "agent": [
+        5343700,
+        5981300
+      ],
+      "direct_ok": true,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "split",
+      "seed": 100,
+      "oracle": [
+        5393200,
+        5115700
+      ],
+      "naive": [
+        9445700,
+        8742600
+      ],
+      "agent": [
+        5393200,
+        5115700
+      ],
+      "direct_ok": false,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "split",
+      "seed": 101,
+      "oracle": [
+        5179300,
+        4989200
+      ],
+      "naive": [
+        8475700,
+        8212200
+      ],
+      "agent": [
+        5179300,
+        4989200
+      ],
+      "direct_ok": false,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "split",
+      "seed": 102,
+      "oracle": [
+        4844100,
+        5345700
+      ],
+      "naive": [
+        8242100,
+        9071300
+      ],
+      "agent": [
+        4844100,
+        5345700
+      ],
+      "direct_ok": false,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "split",
+      "seed": 103,
+      "oracle": [
+        4970300,
+        5116100
+      ],
+      "naive": [
+        8646700,
+        7941800
+      ],
+      "agent": [
+        4970300,
+        5116100
+      ],
+      "direct_ok": false,
+      "agent_ok": true,
+      "reversed": true
+    },
+    {
+      "group": "split",
+      "seed": 104,
+      "oracle": [
+        5258500,
+        5278900
+      ],
+      "naive": [
+        9222800,
+        9309000
+      ],
+      "agent": [
+        5258500,
+        5278900
+      ],
+      "direct_ok": false,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "split",
+      "seed": 105,
+      "oracle": [
+        5291700,
+        5545300
+      ],
+      "naive": [
+        8858100,
+        9430100
+      ],
+      "agent": [
+        5291700,
+        5545300
+      ],
+      "direct_ok": false,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "split",
+      "seed": 106,
+      "oracle": [
+        5521200,
+        5054300
+      ],
+      "naive": [
+        9154000,
+        8674500
+      ],
+      "agent": [
+        5521200,
+        5054300
+      ],
+      "direct_ok": false,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "split",
+      "seed": 107,
+      "oracle": [
+        5418200,
+        5359700
+      ],
+      "naive": [
+        8754700,
+        8985600
+      ],
+      "agent": [
+        5418200,
+        5359700
+      ],
+      "direct_ok": false,
+      "agent_ok": true,
+      "reversed": true
+    },
+    {
+      "group": "split",
+      "seed": 108,
+      "oracle": [
+        5143300,
+        4991100
+      ],
+      "naive": [
+        9110100,
+        8788800
+      ],
+      "agent": [
+        5143300,
+        4991100
+      ],
+      "direct_ok": false,
+      "agent_ok": true,
+      "reversed": false
+    },
+    {
+      "group": "split",
+      "seed": 109,
+      "oracle": [
+        4772300,
+        5162000
+      ],
+      "naive": [
+        7862300,
+        8759000
+      ],
+      "agent": [
+        4772300,
+        5162000
+      ],
+      "direct_ok": false,
+      "agent_ok": true,
+      "reversed": false
+    }
+  ]
+}
